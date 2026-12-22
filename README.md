@@ -1,12 +1,30 @@
 # X50 Librarian
 
-A librarian and editor for the Korg X50 synthesizer that runs in the browser. It replaces the parts of Korg's old
-X50 Editor that people miss most on current computers: browse and select sounds, back them up, reorganise them and
-send them back. No installation, no build step, no dependencies.
+**Use your Korg X50 with today's computers: 64-bit Windows and current macOS, including Apple Silicon.**
+
+A librarian and editor for the X50 synthesizer that runs in the browser: browse and select sounds, back them up,
+reorganise them and send them back. No plug-in, no build step, no dependencies.
 
 Unofficial: not made, endorsed or supported by Korg. Korg and X50 are trademarks of Korg Inc.
 
 ![Organise sounds offline, shown with made-up data](docs/screenshots/organise-desktop.png)
+
+## Why not Korg's own editor?
+
+| | Korg X50 Editor | X50 Librarian |
+|---|---|---|
+| Windows | 32-bit program and plug-in from the XP / Vista era | Any Windows with a current Chromium browser, 64-bit included |
+| macOS | Last updated in 2019, for macOS 10.14 Mojave | Any macOS with a current Chromium browser, Intel or Apple Silicon |
+| USB driver on macOS | Korg's driver, which supports macOS 10.10 to 10.14 | None, uses the one built into macOS |
+| Still maintained | No, the X50 is missing from Korg's current [compatibility charts](https://www.korg.com/us/support/os/) | Yes, by its community |
+
+Tried with a real X50 on Windows (Chrome) and on an Apple Silicon Mac (Brave). Intel Macs and Linux should work but
+have not been tried. Korg's editor still does things this one does not, such as named effect parameters.
+
+Sources: Korg's download pages for the [Windows editor](https://www.korg.com/us/support/download/software/1/232/1394/),
+[Mac editor](https://www.korg.com/us/support/download/software/1/232/1395/) and
+[Mac driver](https://www.korg.com/us/support/download/driver/1/285/1357/), read in December 2026. That the Windows
+editor is 32-bit comes from the program files themselves.
 
 ## Before you trust it with your sounds
 
@@ -33,7 +51,9 @@ node scripts/serve.js
 ```
 
 Open `http://localhost:8765`, connect the X50 over USB, click the cog and allow MIDI. Loading everything takes about
-35 seconds. On macOS the X50 needs no driver; this was checked on Apple Silicon with Brave.
+35 seconds. On macOS the X50 needs no driver. On Windows 11 24H2 or
+later, Korg says [not to use its USB-MIDI driver](https://www.korg.com/us/support/download/driver/1/285/3541/); the
+X50 has not been tried there without it.
 
 The page also writes its MIDI log to `out/page.log`, which is useful for bug reports. Nothing leaves your computer.
 

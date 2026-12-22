@@ -138,7 +138,7 @@ ul { margin: 0; padding-left: 1.2rem; max-width: 68ch; }
   <p>Plain MIDI also works: Program Change <code>C0 03</code> in Combi mode moved the X50 from Combi A000 to A003. <span class="chip hw">HW</span> The synth sends nothing back for it.</p>
   <p>Bank Select before it: <code>CC0</code> = <code>00</code> when Global's Bank Map is KORG, <code>3F</code> when it is GM(2); <code>CC32</code> = bank 0–4 (A–E). Under GM(2), <code>CC0 = 00</code> means the GM bank G instead. GM programs are <code>79 00</code>, GM drums <code>78 00</code>. <span class="chip doc">DOC</span> The X50 used here is set to GM(2), and <code>CC0 = 3F</code>, <code>CC32</code> = bank, then Program Change selects the right sound from Chrome. <span class="chip hw">HW</span> Program Change and Bank Select are only obeyed when Enable Program / Bank / Combination Change are on in Global. <span class="chip doc">DOC</span></p>
   <p>A Multi is picked with Song Select <code>F3 nn</code>, which the X50 takes in Multi mode only, so the mode change <code>4E 04</code> goes first. <span class="chip doc">DOC</span> Not yet confirmed on hardware.</p>
-  <p>On Windows only one program can hold the X50's MIDI port at a time. A second one fails with "port in use". In a browser only desktop Chrome offers Web MIDI with SysEx. macOS has not been tried.</p>
+  <p>On Windows only one program can hold the X50's MIDI port at a time. A second one fails with "port in use". In a browser only desktop Chrome offers Web MIDI with SysEx. On macOS the page works in Brave, without a Korg driver.</p>
 </section>
 
 <section id="timing">
