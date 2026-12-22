@@ -1,12 +1,38 @@
 # X50 Librarian
 
-A librarian and editor for the Korg X50 synthesizer that runs in the browser. It replaces the parts of Korg's old
-X50 Editor that people miss most on current computers: browse and select sounds, back them up, reorganise them and
-send them back. No installation, no build step, no dependencies.
+**Korg's X50 editor ends at macOS 10.14 Mojave. This one is for macOS 13 Ventura and later, Apple Silicon included,
+and for Windows 10 and later.**
+
+A librarian and editor for the X50 synthesizer that runs in the browser: browse and select sounds, back them up,
+reorganise them and send them back. No plug-in, no build step, no dependencies.
 
 Unofficial: not made, endorsed or supported by Korg. Korg and X50 are trademarks of Korg Inc.
 
 ![Organise sounds offline, shown with made-up data](docs/screenshots/organise-desktop.png)
+
+## Why not Korg's own editor?
+
+| | Korg X50 Editor | X50 Librarian |
+|---|---|---|
+| macOS | Up to 10.14 Mojave | 13 Ventura and later |
+| Windows | Last official support: [Windows 8.1](http://www.korg.com.br/compatwin10), 32-bit and 64-bit. It may still run on newer versions | 10 or later, the minimum for current Chrome |
+| Inside a 64-bit DAW | Korg says the plug-in does not work there | Not a plug-in; runs in the browser next to the DAW |
+| Last update | [2015 for Windows](https://www.korg.com/us/support/download/software/1/232/1394/), [2019 for Mac](https://www.korg.com/us/support/download/software/1/232/1395/) | Open source, maintained by its community |
+
+| macOS version | Korg X50 Editor | X50 Librarian |
+|---|---|---|
+| 10.10 Yosemite to 10.14 Mojave | Yes, with Korg's [USB driver](https://www.korg.com/us/support/download/driver/1/285/1357/) | No |
+| 10.15 Catalina | No, [Korg says it will not work](https://www.korg.com/us/news/2019/0911/) | Not tried; needs an old, no longer updated browser |
+| 11 Big Sur, 12 Monterey | No | Not tried; Chrome [stopped updating](https://support.google.com/chrome/thread/404150391/sunsetting-support-for-macos-12-monterey-in-mid-2026?hl=en) there |
+| 13 Ventura, 14 Sonoma | No | Should work, [supported by Chrome](https://support.google.com/chrome/a/answer/7100626); not tried |
+| 15 Sequoia | No | **Yes, tried with a real X50** (Apple Silicon) |
+| 26 Tahoe, 27 Golden Gate | No | Should work, supported by Chrome; not tried |
+
+Korg's Mac plug-ins contain only PowerPC and 32-bit Intel code, and macOS dropped 32-bit programs in 10.15, so every later
+version is out too.
+
+Tried with a real X50 on an Apple Silicon Mac (macOS 15, Brave) and on 64-bit Windows (Chrome). Intel Macs and Linux
+have not been tried. Korg's editor still does things this one does not, and can work as a plug-in in a 32-bit DAW.
 
 ## Before you trust it with your sounds
 
@@ -33,7 +59,9 @@ node scripts/serve.js
 ```
 
 Open `http://localhost:8765`, connect the X50 over USB, click the cog and allow MIDI. Loading everything takes about
-35 seconds. On macOS the X50 needs no driver; this was checked on Apple Silicon with Brave.
+35 seconds. On macOS the X50 needs no driver. On Windows 11 24H2 or
+later, Korg says [not to use its USB-MIDI driver](https://www.korg.com/us/support/download/driver/1/285/3541/); the
+X50 has not been tried there without it.
 
 The page also writes its MIDI log to `out/page.log`, which is useful for bug reports. Nothing leaves your computer.
 

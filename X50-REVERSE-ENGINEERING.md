@@ -431,7 +431,6 @@ The original editor
 Environment
 
 - Web MIDI with SysEx works in desktop Chrome only. On Windows, Chrome holds the X50 port exclusively, so the native tester (`scripts/Midi.cs`) fails with error 7 while the page is open.
-- macOS has not been tried.
 
 ---
 
