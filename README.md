@@ -1,6 +1,7 @@
 # X50 Librarian
 
-**Use your Korg X50 with today's computers: 64-bit Windows and current macOS, including Apple Silicon.**
+**Korg's X50 editor stopped working on Macs with macOS 10.15 Catalina. This one runs on current macOS, Apple Silicon
+included, and on Windows.**
 
 A librarian and editor for the X50 synthesizer that runs in the browser: browse and select sounds, back them up,
 reorganise them and send them back. No plug-in, no build step, no dependencies.
@@ -13,18 +14,13 @@ Unofficial: not made, endorsed or supported by Korg. Korg and X50 are trademarks
 
 | | Korg X50 Editor | X50 Librarian |
 |---|---|---|
-| Windows | 32-bit program and plug-in from the XP / Vista era | Any Windows with a current Chromium browser, 64-bit included |
-| macOS | Last updated in 2019, for macOS 10.14 Mojave | Any macOS with a current Chromium browser, Intel or Apple Silicon |
-| USB driver on macOS | Korg's driver, which supports macOS 10.10 to 10.14 | None, uses the one built into macOS |
-| Still maintained | No, the X50 is missing from Korg's current [compatibility charts](https://www.korg.com/us/support/os/) | Yes, by its community |
+| macOS | Up to 10.14 Mojave. Korg lists it among the products that [will not work with Catalina](https://www.korg.com/us/news/2019/0911/) (10.15); the program is 32-bit only | 13 Ventura or later, the minimum for current Chrome |
+| Windows | Last official support: [Windows 8.1](http://www.korg.com.br/compatwin10), 32-bit and 64-bit. It may still run on newer versions | 10 or later, the minimum for current Chrome |
+| Inside a 64-bit DAW | Korg says the plug-in does not work there | Not a plug-in; runs in the browser next to the DAW |
+| Last update | [2015 for Windows](https://www.korg.com/us/support/download/software/1/232/1394/), [2019 for Mac](https://www.korg.com/us/support/download/software/1/232/1395/) | Open source, maintained by its community |
 
-Tried with a real X50 on Windows (Chrome) and on an Apple Silicon Mac (Brave). Intel Macs and Linux should work but
-have not been tried. Korg's editor still does things this one does not, such as named effect parameters.
-
-Sources: Korg's download pages for the [Windows editor](https://www.korg.com/us/support/download/software/1/232/1394/),
-[Mac editor](https://www.korg.com/us/support/download/software/1/232/1395/) and
-[Mac driver](https://www.korg.com/us/support/download/driver/1/285/1357/), read in December 2026. That the Windows
-editor is 32-bit comes from the program files themselves.
+Tried with a real X50 on an Apple Silicon Mac (macOS 15, Brave) and on 64-bit Windows (Chrome). Intel Macs and Linux
+have not been tried. Korg's editor still does things this one does not, and can work as a plug-in in a 32-bit DAW.
 
 ## Before you trust it with your sounds
 
