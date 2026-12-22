@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>X50 library comparison</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #101622; color: #e8edf5; }
+    body { max-width: 1050px; margin: 0 auto; padding: 38px 24px; }
+    h1 { margin: 4px 0 8px; font-size: 2rem; }
+    p { color: #aab8ca; line-height: 1.5; }
+    .eyebrow { color: #73c2ba; font-size: .75rem; letter-spacing: .14em; font-weight: 700; }
+    .inputs { display: flex; flex-wrap: wrap; gap: 16px; margin: 30px 0 20px; }
+    label { flex: 1; min-width: 240px; padding: 18px; border: 1px solid #364359; border-radius: 10px; background: #1b2535; font-weight: 600; }
+    input { display: block; margin-top: 12px; max-width: 100%; color: #bac9dc; }
+    button { border: 0; border-radius: 7px; padding: 11px 20px; color: #082321; background: #76d6c9; font-weight: 700; cursor: pointer; }
+    #error { color: #ff9e9e; white-space: pre-wrap; }
+    #summary { margin-top: 30px; color: #d3e2ef; font-weight: 600; }
+    .result { border: 1px solid #364359; background: #1b2535; border-radius: 8px; margin: 10px 0; padding: 14px 16px; }
+    .heading { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    .status { color: #73d5c6; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; min-width: 82px; }
+    .location { color: #9fb0c5; }
+    ul { margin: 10px 0 0 94px; padding-left: 18px; color: #b8c8d8; font-size: .9rem; }
+    footer { margin-top: 30px; color: #8597ac; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <div class="eyebrow">X50 LIBRARIAN / OFFLINE TOOL</div>
+  <h1>Compare libraries</h1>
+  <p>Choose two X50 SysEx files to compare their slots and documented parameters. Nothing is sent to the synthesizer.</p>
+  <div class="inputs">
+    <label>Left library<input id="left" type="file" accept=".syx,application/octet-stream"></label>
+    <label>Right library<input id="right" type="file" accept=".syx,application/octet-stream"></label>
+  </div>
+  <button id="compare" type="button">Compare files</button>
+  <p id="error" role="alert"></p>
+  <div id="summary" aria-live="polite"></div>
+  <div id="results"></div>
+  <footer>Moves require an exact byte match. Unknown bytes are reported separately.</footer>
+  <script src="codec.js"></script>
+  <script src="params-program.js"></script>
+  <script src="params-combi.js"></script>
+  <script src="params-multi.js"></script>
+  <script src="params-global.js"></script>
+  <script src="compare.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    $('compare').addEventListener('click', async () => {
+      $('error').textContent = ''; $('summary').textContent = ''; $('results').replaceChildren();
+      try {
+        const files = [$('left').files[0], $('right').files[0]];
+        if (files.some(f => !f)) throw new Error('Choose both files first.');
+        const libraries = await Promise.all(files.map(async f => LibraryCompare.parseLibrary(new Uint8Array(await f.arrayBuffer()))));
+        const results = LibraryCompare.compare(...libraries);
+        const statuses = ['identical', 'different', 'moved', 'left only', 'right only'];
+        $('summary').textContent = statuses.map(s => `${results.filter(r => r.status === s).length} ${s}`).join(' · ');
+        for (const r of results) {
+          const item = r.left || r.right, card = document.createElement('section'), heading = document.createElement('div');
+          card.className = 'result'; card.dataset.status = r.status; heading.className = 'heading';
+          const badge = document.createElement('span'); badge.className = 'status'; badge.textContent = r.status;
+          const title = document.createElement('strong'); title.textContent = item.name || '(unnamed)';
+          const loc = document.createElement('span'); loc.className = 'location';
+          loc.textContent = `${item.kind.toUpperCase()} ${r.left ? r.left.slot : '—'} → ${r.right ? r.right.slot : '—'}` +
+            (r.left && r.right && r.left.name !== r.right.name ? ` · ${r.right.name || '(unnamed)'}` : '');
+          heading.append(badge, title, loc); card.append(heading);
+          if (r.parameters.length || r.unknown.length) {
+            const list = document.createElement('ul');
+            const show = v => Array.isArray(v) ? v.map(n => n.toString(16).padStart(2, '0')).join(' ') : String(v);
+            for (const p of r.parameters) {
+              const indices = Object.entries(p.indices).map(([k, v]) => `${k} ${v}`).join(', ');
+              const li = document.createElement('li'); li.textContent = `${p.group} / ${p.name}${indices ? ' (' + indices + ')' : ''}: ${show(p.left)} → ${show(p.right)}`; list.append(li);
+            }
+            if (r.unknown.length) {
+              const li = document.createElement('li'); li.textContent = 'Other changed byte offsets: ' + r.unknown.join(', '); list.append(li);
+            }
+            card.append(list);
+          }
+          $('results').append(card);
+        }
+      } catch (e) { $('error').textContent = e.message; }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X50 Librarian</title>
+<style>
+  :root { --bg: #26282c; --panel: #33363b; --deep: #17181b; --line: #4a4e55; --text: #e6e6e6; --dim: #9aa0a8; --red: #e0262b; --blue: #5b7fd6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111; color: var(--text); font: 13px/1.35 system-ui, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button, select { background: #55595f; border: 1px solid #1c1d20; border-radius: 4px; padding: .25rem .6rem; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed="true"], [role="tab"][aria-selected="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  #app { max-width: 1240px; min-height: calc(100dvh - 1rem); margin: .5rem auto; background: var(--bg); border: 1px solid #000; border-radius: 6px; padding: .6rem; display: grid; grid-template-rows: auto 1fr; gap: .6rem; }
+
+  header { display: flex; gap: .6rem; align-items: stretch; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; align-content: center; }
+  .modes button { font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  #display { flex: 1; background: linear-gradient(#7c1215, #4b0b0d); border: 2px solid #111; border-radius: 4px; padding: .4rem .7rem; display: flex; align-items: center; gap: .8rem; min-width: 0; line-height: 1; }
+  #num { font: 700 20px/1.2 ui-monospace, monospace; }
+  #name { font: 700 20px/1.2 system-ui, sans-serif; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conn { display: grid; gap: .3rem; align-content: center; justify-items: end; font-size: 12px; }
+  #status { color: var(--dim); max-width: 16rem; text-align: right; }
+  #syncBox { display: grid; gap: .15rem; justify-items: end; color: var(--dim); }
+  #syncBox[hidden] { display: none; }
+  #sync { width: 9rem; height: .45rem; accent-color: var(--red); }
+  #status.bad { color: #fff; background: var(--red); border-radius: 3px; padding: .15rem .4rem; font-weight: 700; }
+
+  main { display: grid; grid-template-columns: clamp(14rem, 24%, 19rem) 1fr; gap: .6rem; min-height: 0; }
+  aside { background: var(--panel); border-radius: 4px; padding: .5rem; display: flex; flex-direction: column; gap: .5rem; min-height: 0; }
+  aside .filters { display: flex; gap: .4rem; align-items: end; }
+  /* Bank buttons drawn like the X50 panel: letter on top, oval key below, lit when selected. */
+  #banks { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .2rem; background: #0d0e10; border: 1px solid #000; border-radius: 4px; padding: .25rem .3rem .35rem; }
+  #banks button { background: none; border: 0; padding: 0; display: grid; justify-items: center; gap: .15rem; font-size: 10px; font-weight: 700; color: #c9ccd2; }
+  #banks button[hidden], #banks[hidden] { display: none; }
+  #banks svg { width: 100%; max-width: 3.2rem; height: auto; }
+  #banks .key { fill: url(#keyOff); stroke: #6b6f76; }
+  #banks button:hover .key { stroke: #fff; }
+  #banks button[aria-pressed="true"] { background: none; color: #fff; }
+  #banks button[aria-pressed="true"] .key { fill: url(#keyOn); stroke: #ff8a8d; filter: drop-shadow(0 0 3px var(--red)); }
+  #banks[hidden] { display: none; }
+  /* Bank Select / Category Select, as in Korg's editor; the search box filters every loaded bank of the mode. */
+  .view[hidden] { display: none; }
+  .view { display: grid; gap: .2rem; align-self: center; }
+  .view button { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: .15rem .4rem; }
+  #cat { flex: 1; min-width: 0; align-self: center; }
+  #q { background: var(--deep); border: 1px solid #000; border-radius: 3px; padding: .25rem .4rem; min-width: 0; }
+  aside label { color: var(--blue); font-size: 10px; letter-spacing: .06em; display: grid; gap: .15rem; }
+  #list { flex: 1; overflow: auto; background: var(--deep); border: 1px solid #000; border-radius: 3px; margin: 0; padding: .2rem; list-style: none; min-height: 12rem; max-height: calc(100dvh - 11rem); font: 12px ui-monospace, monospace; }
+  #list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 2px; padding: .1rem .3rem; white-space: nowrap; }
+  #list button:hover { background: #2c2f34; }
+  #list button[aria-current="true"] { background: var(--red); color: #fff; }
+  #list .empty { color: var(--dim); padding: .5rem; font-family: system-ui, sans-serif; }
+  #organise { display: grid; gap: .35rem; padding: .5rem; background: var(--deep); border-radius: 3px; }
+  #organise label { display: flex; justify-content: space-between; align-items: center; gap: .4rem; color: var(--text); font-size: 12px; letter-spacing: normal; }
+  #organise input { min-width: 0; width: 9rem; background: #33363b; border: 1px solid #555; }
+  #organise .actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+
+  section { background: var(--panel); border-radius: 4px; padding: .5rem; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+  [role="tablist"] { display: flex; gap: .2rem; flex-wrap: wrap; }
+  [role="tab"] { font-size: 11px; font-weight: 700; }
+  #strips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .3rem; }
+  .strip { position: relative; background: var(--deep); border-radius: 3px; padding: .3rem; display: grid; gap: .3rem; justify-items: center; text-align: center; min-width: 0; }
+  .strip .n { position: absolute; left: .3rem; bottom: .25rem; font-size: 10px; color: var(--dim); opacity: .7; }
+  .strip .prog { background: #6d1114; width: 100%; border-radius: 2px; padding: .15rem .2rem; display: grid; min-height: 3.6em; align-content: start; }
+  .strip .prog small { font-size: 10px; color: #e6e6e699; }
+  .strip .prog b { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
+  .strip .panbar { position: relative; width: 100%; height: 1.15rem; background: #000; border: 1px solid #555; font-size: 10px; line-height: 1.05rem; }
+  .strip .panbar::after { content: ''; position: absolute; left: 50%; top: 0; height: 3px; border-left: 1px solid #9aa0a8; }  /* centre tick, clear of the text */
+  .strip .panbar i { position: absolute; top: 0; bottom: 0; background: #3558b5; }
+  .strip .panin { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; z-index: 2; }  /* invisible range over the drawn bar */
+  .strip .panbar:has(.panin:focus-visible) { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .strip .panbar .pan { position: relative; z-index: 1; font-weight: 700; font-size: 11px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }  /* readable on and off the fill */
+  /* Mixer controls in the Cubase manner: M / S keys, then a fader with a cap riding a slot beside a tick scale. */
+  .strip .ms { display: flex; gap: .2rem; }
+  .strip .ms button { width: 1.5rem; padding: .05rem 0; font-size: 11px; font-weight: 700; border-radius: 2px; background: #3a3d42; }
+  .strip .ms .m[aria-pressed="true"] { background: #e8b923; border-color: #e8b923; color: #000; }
+  .strip .ms .s[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+  /* The scale is inset by half a cap at both ends, so the cap's red line sits on the top tick at 127 and on the bottom tick at 0. */
+  .strip .fwrap { --caph: 3.1rem; position: relative; height: clamp(9rem, 32dvh, 17rem); padding: 0 .9rem; }
+  .strip .fwrap::before, .strip .fwrap::after { content: ''; position: absolute; top: calc(var(--caph) / 2); bottom: calc(var(--caph) / 2); width: .45rem; background: linear-gradient(#6b6f76 0 1px, #0000 1px) top / 100% 10% repeat-y; border-bottom: 1px solid #6b6f76; }
+  .strip .fwrap::before { left: 0; }
+  .strip .fwrap::after { right: 0; }
+  /* Fader cap drawn as an SVG: ridged metal body, dark groove with a red index line. */
+  :root { --cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 56'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fdfdfe'/%3E%3Cstop offset='.1' stop-color='%23cfd2d8'/%3E%3Cstop offset='.44' stop-color='%238b9099'/%3E%3Cstop offset='.5' stop-color='%23555a63'/%3E%3Cstop offset='.56' stop-color='%23a3a8b0'/%3E%3Cstop offset='.9' stop-color='%23d8dbe0'/%3E%3Cstop offset='1' stop-color='%23666b74'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.6'/%3E%3Cstop offset='.25' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.8' stop-opacity='0'/%3E%3Cstop offset='1' stop-opacity='.4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='55' rx='3' fill='url(%23b)' stroke='%230b0b0c'/%3E%3Crect x='.5' y='.5' width='23' height='55' rx='3' fill='url(%23s)'/%3E%3Cpath d='M4 7h16M4 11h16M4 15h16M4 19h16M4 37h16M4 41h16M4 45h16M4 49h16' stroke='%23000' stroke-opacity='.4'/%3E%3Cpath d='M4 8h16M4 12h16M4 16h16M4 20h16M4 38h16M4 42h16M4 46h16M4 50h16' stroke='%23fff' stroke-opacity='.65'/%3E%3Crect x='1' y='26' width='22' height='4' fill='%230b0b0c'/%3E%3Crect x='1' y='27.25' width='22' height='1.5' fill='%23ff3b40'/%3E%3C/svg%3E"); }
+  .fader { writing-mode: vertical-lr; direction: rtl; appearance: none; -webkit-appearance: none; width: 1.35rem; height: 100%; margin: 0; background: none; cursor: ns-resize; }
+  /* The track is as wide as the cap and the slot is painted in its middle, so the cap is centred on the slot in every browser. */
+  .fader::-webkit-slider-runnable-track { width: 100%; height: 100%; background: linear-gradient(#555, #555) center / 5px 100% no-repeat, linear-gradient(#000, #000) center / 3px 100% no-repeat; background: linear-gradient(90deg, #555 0 1px, #000 1px 4px, #555 4px 5px) center / 5px 100% no-repeat; border: 0; }
+  .fader::-moz-range-track { width: 100%; height: 100%; background: linear-gradient(#555, #555) center / 5px 100% no-repeat, linear-gradient(#000, #000) center / 3px 100% no-repeat; background: linear-gradient(90deg, #555 0 1px, #000 1px 4px, #555 4px 5px) center / 5px 100% no-repeat; border: 0; }
+  .fader::-webkit-slider-thumb { -webkit-appearance: none; width: 100%; height: var(--caph); border: 0; border-radius: 3px; background: var(--cap) center / 100% 100% no-repeat; filter: drop-shadow(0 3px 3px #000c); }
+  .fader::-moz-range-thumb { width: 100%; box-sizing: border-box; height: var(--caph); border: 0; border-radius: 3px; background: var(--cap) center / 100% 100% no-repeat; filter: drop-shadow(0 3px 3px #000c); }
+  .fader:disabled { opacity: .35; cursor: default; }
+  .strip.off .prog, .strip.off .fwrap { opacity: .45; }
+  #note { color: var(--dim); font-size: 12px; margin: 0; }
+
+  #midiBtn { font-size: 18px; line-height: 1; padding: .2rem .45rem; }
+  /* Preferences, laid out like Ableton Live's: page tabs down the left, flat rows (label left, control right) under section bars. */
+  dialog { background: #3b3d41; color: var(--text); border: 1px solid #000; border-radius: 3px; padding: 0; width: min(38rem, 95vw); box-shadow: 0 10px 40px #000a; }
+  dialog::backdrop { background: #0008; }
+  .prefs { display: grid; grid-template: auto 1fr / 8rem 1fr; min-height: 21rem; font-size: 12px; }
+  .prefs .bar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; background: #2a2b2e; padding: .3rem .3rem .3rem .7rem; border-bottom: 1px solid #000; }
+  .prefs .bar button { background: none; border: 0; }
+  .prefs .tabs { display: flex; flex-direction: column; gap: 2px; padding: .5rem .4rem; background: #313336; border-right: 1px solid #000; }
+  .prefs [role="tab"] { text-align: left; border-radius: 2px; border-color: transparent; background: #4a4d52; font-size: 12px; }
+  .prefs [role="tab"][aria-selected="true"] { background: var(--red); }
+  .prefs .panes { padding: .5rem .7rem .8rem; min-width: 0; }
+  .prefs h3, .glob h3 { margin: .6rem 0 .3rem; padding: .15rem .4rem; background: #2a2b2e; font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+  .prefs h3:first-child, .glob h3:first-child { margin-top: 0; }
+  .prefs label, .glob dl > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .2rem .4rem; }
+  .prefs label:hover, .glob dl > div:hover { background: #45484d; }
+  .prefs select, .prefs label button, .prefs .btn, .prefs input[type="number"] { width: 13rem; max-width: 60%; background: #1f2023; border: 1px solid #000; border-radius: 2px; padding: .15rem .4rem; text-align: left; }
+  .prefs input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }  /* the label opens the picker; .btn is its face */
+  .prefs label:has(input[type="file"]:focus-visible) .btn { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .prefs label button, .prefs .btn { text-align: center; background: #55595f; cursor: pointer; }
+  .glob { overflow: auto; font-size: 12px; max-height: calc(100dvh - 9rem); }  /* Global page rows, drawn like the Preferences rows */
+  .glob dl, .glob dd { margin: 0; }
+  .glob dd { font-family: ui-monospace, monospace; white-space: pre; }  /* keeps the User Scale columns aligned */
+  .glob dd input, .glob dd select { max-width: 12rem; }
+  #global input:not([type="checkbox"]) { color: #f2f2f2; background: #1f2023; border: 1px solid #000; }
+  #globalLibrary > label { display: inline-block; max-width: 100%; }
+  #globalLibrary > label select { max-width: 15rem; }
+  #globalLibrary > label input { width: 4rem; }
+  [hidden] { display: none !important; }
+  #log { height: 15rem; overflow: auto; font: 11px ui-monospace, monospace; white-space: pre-wrap; background: var(--deep); padding: .4rem; border: 1px solid #000; }
+  #confirmWrite { padding: 1rem; max-height: 90dvh; overflow: auto; }
+  #confirmTargets { white-space: pre-line; }
+  #confirmWrite .actions { display: flex; gap: .5rem; justify-content: end; }
+  .editor-tabs, .perform-controls { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+  .editor-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .3rem; }
+  .editor-panel label { display: flex; justify-content: space-between; gap: .5rem; background: var(--deep); padding: .4rem; }
+  .editor-panel input:not([type="checkbox"]), .editor-panel select { width: 7rem; min-width: 0; background: #33363b; }
+  .editor-panel label.editor-program-picker { grid-column: 1 / -1; flex-wrap: wrap; }
+  .editor-panel label.editor-program-picker select { width: min(100%, 28rem); }
+  .editor-overview { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+  .editor-overview label { display: grid; gap: .2rem; }
+  .editor-envelope-wrap { grid-column: 1 / -1; max-width: 750px; }
+  .editor-envelope { width: 100%; aspect-ratio: 540 / 220; background: var(--deep); touch-action: none; }
+  .editor-envelope-line { fill: none; stroke: #8ed3ec; stroke-width: 3; }
+  .editor-envelope circle { fill: #f6cf73; stroke: #222; stroke-width: 2; cursor: grab; }
+  .editor-envelope circle:focus { stroke: white; stroke-width: 4; }
+  .editor-envelope circle[aria-disabled="true"] { cursor: default; opacity: .6; }
+  .perform-controls label { display: flex; align-items: center; gap: .4rem; }
+  .perform-scroll { overflow-x: auto; }
+  .perform-keys { display: flex; width: max-content; touch-action: none; user-select: none; }
+  .perform-key { flex: none; border: 1px solid #444; border-radius: 0 0 4px 4px; }
+  .perform-key.white { width: 26px; height: 118px; background: #f5f5ee; }
+  .perform-key.black { z-index: 1; width: 16px; height: 74px; background: #20232a; margin: 0 -8px; }
+  .perform-key.pressed { background: #65b8ec; }
+  #compareResults { max-height: 60vh; overflow: auto; }
+  #compareResults article { padding: .4rem; border-bottom: 1px solid var(--line); }
+  @media (max-width: 30rem) { .prefs { grid-template: auto auto 1fr / 1fr; } .prefs .tabs { flex-direction: row; border-right: 0; border-bottom: 1px solid #000; } }
+  @media (max-width: 44rem) { main { grid-template-columns: 1fr; } header { flex-wrap: wrap; } #list { max-height: 40dvh; } #strips { grid-template-columns: repeat(4, minmax(0, 1fr)); } #display { order: -1; flex-basis: 100%; } aside[inert], main.aux aside { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="keyOff" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#f4f5f7"/><stop offset="1" stop-color="#8d9199"/></radialGradient>
+  <radialGradient id="keyOn" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#ffd0d1"/><stop offset="1" stop-color="#e0262b"/></radialGradient>
+</defs></svg>
+<div id="app">
+  <header>
+    <div class="modes" role="group" aria-label="Mode">
+      <button id="mCombi" aria-pressed="true">COMBI</button>
+      <button id="mProg" aria-pressed="false">PROG</button>
+      <button id="mMulti" aria-pressed="false">MULTI</button>
+      <button id="mGlobal" aria-pressed="false">GLOBAL</button>
+    </div>
+    <div id="display" aria-live="polite">
+      <span id="num">---</span><span id="name">No data yet</span>
+    </div>
+    <div class="conn">
+      <button id="midiBtn" aria-label="Settings: MIDI and utility" title="MIDI and utility">⚙</button>
+      <span id="status" role="status">Not connected</span>
+      <label id="syncBox" hidden><span id="syncText"></span><progress id="sync" max="11" value="0"></progress></label>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="filters">
+        <div class="view" role="group" aria-label="List by"><button id="vBank" aria-pressed="true">BANK</button><button id="vCat" aria-pressed="false">CATEGORY</button></div>
+        <select id="bank" hidden><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+        <div id="banks" role="group" aria-label="Bank"></div>
+        <select id="cat" aria-label="Category" hidden></select>
+      </div>
+      <input id="q" type="search" placeholder="Search names in all banks" aria-label="Search names in all loaded banks" autocomplete="off">
+      <div id="organise" aria-label="Organise sounds">
+        <strong>Organise offline</strong>
+        <span id="organiseSource">Select a sound</span>
+        <label>Name <input id="organiseName" maxlength="16" aria-label="Sound name"></label>
+        <div class="actions"><button id="renameSound" type="button">Rename</button></div>
+        <label>Destination bank <select id="destBank" aria-label="Destination bank"></select></label>
+        <label>Destination slot <input id="destSlot" type="number" min="0" max="127" value="0"></label>
+        <label>Initial sound slot <input id="initialSlot" type="number" min="0" max="127" value="0"></label>
+        <small>Initial sound must be an authentic initial sound in the destination bank. Cross-bank move replaces the source with it.</small>
+        <div class="actions">
+          <button id="copySound" type="button">Copy</button><button id="moveSound" type="button">Move</button>
+          <button id="swapSound" type="button">Swap</button><button id="initialiseSound" type="button">Initialise</button>
+        </div>
+        <span id="organiseStatus" role="status"></span>
+      </div>
+      <ul id="list"></ul>
+    </aside>
+
+    <section>
+      <div id="pages" role="tablist" aria-label="Pages">
+        <button id="pagePlay" role="tab" aria-selected="true">Play</button>
+        <button id="pageEditor" role="tab" aria-selected="false">Editor</button>
+        <button id="pagePerform" role="tab" aria-selected="false">Performance</button>
+        <button id="pageCompare" role="tab" aria-selected="false">Compare</button>
+        <button id="pageAbout" role="tab" aria-selected="false">About</button>
+      </div>
+      <div id="strips"></div>
+      <p id="note"></p>
+      <div id="programOverview" hidden></div>
+      <div id="global" hidden>
+        <div role="group" aria-label="Global library">
+          <button id="gSettings" type="button" aria-pressed="true">Settings</button>
+          <button id="gDrums" type="button" aria-pressed="false">Drum Kits</button>
+          <button id="gArps" type="button" aria-pressed="false">Arpeggio Patterns</button>
+        </div>
+        <label><input id="globalOfflineEdit" type="checkbox"> Enable Global offline edits</label>
+        <p>Changes are local only. Save a .syx backup to keep them.</p>
+        <p id="globalEditStatus" role="status"></p>
+        <div id="globalSettings"></div>
+        <div id="globalLibrary" class="glob" hidden></div>
+      </div>
+        <div id="editorView" hidden>
+          <label><input id="offlineEdit" type="checkbox"> Enable offline edits</label>
+          <label><input id="liveEdit" type="checkbox"> Live parameter edits — untested on a real X50</label>
+          <p>Changes are stored in the loaded library; live changes affect the edit buffer only.</p>
+          <div id="editorPanel"></div>
+          <div id="utilities">
+            <h3>Offline utility actions</h3>
+            <label>Source bank <select id="utilityBank"></select></label>
+            <label>Source slot <input id="utilitySlot" type="number" min="0" max="127" value="0"></label>
+            <label>From <select id="utilityFrom"><option value="1">1 / A</option><option value="2">2 / B</option></select></label>
+            <label>To <select id="utilityTo"><option value="1">1 / A</option><option value="2">2 / B</option></select></label>
+            <button type="button" data-utility="copyOsc">Copy oscillator</button>
+            <button type="button" data-utility="swapOsc">Swap oscillators</button>
+            <button type="button" data-utility="copyIfx">Copy IFX</button>
+            <button type="button" data-utility="copyMfx">Copy MFX</button>
+            <button type="button" data-utility="swapMfx">Swap MFX</button>
+            <button type="button" data-utility="copyArp">Copy arpeggiator</button>
+            <p id="editorStatus" role="status"></p>
+          </div>
+        </div>
+        <div id="performView" hidden>
+          <p>Local Control is untested; if communication fails, restore it on the synth.</p>
+          <button id="localOff" type="button">Local Control off</button>
+          <button id="localOn" type="button">Local Control on</button>
+          <div id="performPanel"></div>
+        </div>
+        <div id="compareView" hidden>
+          <p>Leave the left file empty to compare the current library with a file.</p>
+          <label>Left file <input id="compareLeft" type="file" accept=".syx,application/octet-stream"></label>
+          <label>Right file <input id="compareRight" type="file" accept=".syx,application/octet-stream"></label>
+          <button id="compareRun" type="button">Compare</button>
+          <p id="compareSummary" role="status"></p><div id="compareResults"></div>
+        </div>
+        <div id="aboutView" hidden></div>
+    </section>
+  </main>
+
+</div>
+
+<dialog id="midiDlg" aria-labelledby="prefsTitle">
+  <form method="dialog" class="prefs">
+    <div class="bar"><strong id="prefsTitle">Preferences</strong><button aria-label="Close">✕</button></div>
+    <div class="tabs" role="tablist" aria-orientation="vertical">
+      <button type="button" role="tab" aria-selected="true" aria-controls="pMidi">MIDI</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="pLib">Library</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="pLog">Log</button>
+    </div>
+    <div class="panes">
+      <div id="pMidi" role="tabpanel">
+        <h3>MIDI Ports</h3>
+        <label>Input <select id="in"></select></label>
+        <label>Output <select id="out"></select></label>
+        <h3>X50</h3>
+        <label>Global MIDI channel <input id="ch" type="number" min="1" max="16" value="1"></label>
+        <label>Look for the X50 again <button id="find" type="button">Find X50</button></label>
+      </div>
+      <div id="pLib" role="tabpanel" hidden>
+        <h3>From the X50</h3>
+        <label>Read everything (All data) <button id="readAll" type="button">Read</button></label>
+        <h3>Files</h3>
+        <label>Open .syx <span class="btn">Open</span><input id="open" type="file" multiple accept=".syx,application/octet-stream"></label>
+        <label>Save loaded library as .syx <button id="save" type="button">Save</button></label>
+        <p id="backupInfo" role="status"></p>
+        <h3>To the X50</h3>
+        <p>These overwrite memory. Single sounds and a Program bank were tested on a real X50; Combi bank and All writes were <strong>not</strong>.</p>
+        <label>Send selected sound <button id="sendSound" type="button">Send sound</button></label>
+        <label>Allow bank and All writes (only after the single-slot hardware test has passed) <input id="bigWrites" type="checkbox" autocomplete="off"></label>
+        <div id="bigWriteControls" hidden>
+          <label>Send selected bank <button id="sendBank" type="button" disabled>Send bank</button></label>
+          <label>Restore connection snapshot <button id="restoreSnapshot" type="button" disabled>Restore</button></label>
+          <label>Transmit loaded library (All) <button id="transmitAll" type="button" disabled>Transmit All</button></label>
+        </div>
+        <label>Save last pre-write snapshot <button id="saveTransferSnapshot" type="button" disabled>Save snapshot</button></label>
+        <p>Single-sound snapshots cannot yet be reopened here; save the containing bank before sending.</p>
+        <p id="transferStatus" role="status"></p>
+      </div>
+      <div id="pLog" role="tabpanel" hidden>
+        <h3>MIDI log</h3>
+        <div id="log" aria-live="polite"></div>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmWrite" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Confirm memory overwrite</h2>
+  <p id="confirmTargets"></p>
+  <p>Single-sound and Program bank writes were tested on a real X50; Combi bank and All writes were not. A failure may leave memory partially changed.</p>
+  <div class="actions"><button id="cancelWrite" type="button" autofocus>Cancel</button><button id="approveWrite" type="button">Overwrite these targets</button></div>
+</dialog>
+
+<script src="codec.js"></script>
+<script src="backup.js"></script>
+<script src="library-ops.js"></script>
+<script src="transfer.js"></script>
+<script src="params-global.js"></script>
+<script src="global-edit.js"></script>
+<script src="global.js"></script>
+<script src="params-program.js"></script>
+<script src="params-combi.js"></script>
+<script src="params-multi.js"></script>
+<script src="editor.js"></script>
+<script src="perform.js"></script>
+<script src="compare.js"></script>
+<script src="utility-ops.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const BANKS = 'ABCD';
+const VERSION = '0.1.0';
+// lib[mode][bank] = { msg: raw SysEx as received, items: [{name, data}] }
+// Multi has no banks: all 128 come in one dump (byte 6 = 00), kept as lib.multi[0].
+const lib = { prog: {}, combi: {}, multi: {}, drums: {}, arp: {}, ext: {} };
+const REQ = { prog: 0x1c, combi: 0x1d, multi: 0x18, drums: 0x0d, arp: 0x34, ext: 0x1e, all: 0x0f };
+const DUMP = { 0x4c: 'prog', 0x4d: 'combi', 0x48: 'multi', 0x52: 'drums', 0x69: 'arp', 0x6e: 'ext' };
+const COUNTS = { multi: 128, drums: 40, arp: 251, ext: 64 };
+let globalMsg = null; // the Global dump (51) as received; kept out of lib so "Send this bank" can never send it
+let globalModified = localStorage.getItem('x50:modified:global0') === '1';
+let globalPage = 'settings', globalSelection = { drums: 0, arp: 0 }, drumKey = 60;
+let rhythmSource = { drums: 0, arp: 0 }, rhythmFrom = { drums: 60, arp: 0 }, rhythmToStep = 0;
+let midi, mode = 'combi', current = { prog: null, combi: null }; // current[mode] = {bank, num}
+let byCat = false; // list one category across the loaded banks instead of one bank
+// What the X50 reported: last parsed mode data (42), its mode number (from 42 or 4E), the output it was found on.
+let synth = null, synthMode = null, requestedMode = null, inquiredOut = null, ackWait = null, rxBank = { msb: 0, lsb: null };
+let transferLock = false, transferJob = null, transferEngine = null, transportPoisoned = false;
+let connectionSnapshot = null, transferSnapshots = [];
+let page = 'play', performanceCleanup = null, performanceChannel = null;
+let channelQueue = [], liveTarget = null;
+// savedConnection: the connection snapshot already downloaded; snapshotPending: a pre-write snapshot not downloaded yet.
+let savedConnection = null, snapshotPending = false, openedAfterConnect = false;
+// ponytail: the All write timeout is a guess, not measured on hardware (an All read takes about 15 s). Tests shorten these.
+const TRANSFER_TIMEOUT = { one: 60000, all: 120000 };
+
+const hex = (b, n = 14) => Array.from(b.slice(0, n), (x) => x.toString(16).padStart(2, '0')).join(' ') + (b.length > n ? ' …' : '');
+// On the dev server each line also goes to out/page.log (scripts/serve.js), with ms since page load.
+const DEV = location.hostname === 'localhost';
+function log(s) {
+  $('log').textContent += s + '\n'; $('log').scrollTop = 1e9;
+  if (DEV) fetch('/log', { method: 'POST', body: Math.round(performance.now()) + ' ' + s }).catch(() => {});
+}
+function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
+const channel = () => $('ch').value - 1;
+const bank = () => (mode === 'multi' ? 0 : +$('bank').value);
+const pad3 = (n) => String(n).padStart(3, '0');
+const code = (b, n) => (mode === 'multi' ? 'M' : BANKS[b]) + pad3(n);
+const output = () => midi && midi.outputs.get($('out').value);
+
+function send(bytes, what) {
+  if (transportPoisoned) { status('MIDI locked after failure. Reload and resynchronize.', true); return false; }
+  const out = output();
+  if (!out) { status('No MIDI output: nothing reaches the X50. Connect it and click ⚙', true); return false; }
+  try { out.send(bytes); }
+  catch (err) { status('MIDI send failed: ' + err.message, true); log('MIDI send failed: ' + err.message); return false; }
+  log(`→ ${what} (${bytes.length} bytes) ${hex(bytes)}`);
+  return true;
+}
+
+// Resolves with the func code of the X50's next 23 / 24 / 42 reply, or null after ms if none comes.
+// ponytail: the timeouts are guesses; reply timing to 4E and 12 is not measured.
+const ack = (ms) => new Promise((r) => { ackWait = r; setTimeout(() => { if (ackWait === r) { ackWait = null; r(null); } }, ms); });
+
+// Store a bank dump. Byte 6 = kind<<4 | bank; only whole-bank dumps (kind 1) and the all-Multis dump fill the browser.
+// An All-data dump (0x50) is cut into its Program and Combi bank dumps first.
+function ingest(msg, fromMidi = false) {
+  const p = parse(msg);
+  if (!p) return;
+  if (p.func === 0x40 || p.func === 0x49) { edit[p.func === 0x40 ? 'prog' : 'combi'] = items(msg)[0] || null; render(); }
+  if (p.func === 0x50) { readBackup(msg).forEach((part) => ingest(part, fromMidi)); if (fromMidi) fresh.add('all0'); }
+  if (p.func === 0x51) {
+    if (fromMidi && globalMsg && globalModified) {
+      fresh.add('global0'); log('Kept modified Global; incoming device data was not applied.'); return p;
+    }
+    globalMsg = Uint8Array.from(msg); if (fromMidi) fresh.add('global0');
+    globalModified = false;
+    try { localStorage.setItem('x50:global', btoa(Array.from(msg, (c) => String.fromCharCode(c)).join(''))); localStorage.removeItem('x50:modified:global0'); } catch (err) { log('Cache not saved: ' + err.message); }
+    render();
+  }
+  const m = DUMP[p.func], its = m && items(msg);
+  if (m && (COUNTS[m] ? its.length === COUNTS[m] && msg[6] === 0 && msg[7] === 0 : msg[6] >> 4 === 1)) {
+    const k = m + (msg[6] & 0x0f);
+    if (fromMidi && lib[m][msg[6] & 0x0f] && lib[m][msg[6] & 0x0f].modified) {
+      fresh.add(k); log(`Kept modified ${k}; incoming device data was not applied.`); return p;
+    }
+    lib[m][msg[6] & 0x0f] = { msg: Uint8Array.from(msg), items: its, modified: false };
+    if (fromMidi) fresh.add(k);
+    try { localStorage.setItem('x50:' + k, btoa(Array.from(msg, (c) => String.fromCharCode(c)).join(''))); localStorage.removeItem('x50:modified:' + k); } catch (err) { log('Cache not saved: ' + err.message); }
+    render();
+  }
+  return p;
+}
+
+// Background loading, one request at a time: the sound on the display first, then the bank in view, then the rest.
+// b = -1 asks for the synth's current sound (10 / 19), shown until its bank has arrived.
+// ponytail: request timeouts are estimates; the All timeout assumes about 15 s at the measured bank transfer rate.
+// Banks are kept in localStorage so the list is there at once on the next visit; "fresh" marks the banks
+// already re-read from the synth in this connection, so cached ones are still refreshed in the background.
+let queue = [], waiting = null, waitTimer, selecting = 0, selSeq = 0, idleWait = [], restUntil = 0;
+let selectionChain = Promise.resolve();
+// Seen on the X50: a request sent the moment the previous dump ends gets no answer at all (the same request
+// 5 s later is answered in 1.2 s). So the synth is left alone for REST ms after every dump and selection.
+// ponytail: 300 ms is a first guess, not the measured minimum; the retry covers a miss.
+const REST = 300;
+const fresh = new Set();
+const edit = { prog: null, combi: null };
+function want(m, b, first = false) {
+  if (fresh.has(m + b) || (waiting && waiting.m === m && waiting.b === b)) return;
+  const queued = queue.some((q) => q.m === m && q.b === b);
+  if (queued && !first) return;
+  queue = queue.filter((q) => q.m !== m || q.b !== b);
+  queue[first ? 'unshift' : 'push']({ m, b });
+  pump();
+}
+function pump() {
+  if (transportPoisoned || waiting || selecting || paramBusy || !output()) return;
+  if (transferLock) {
+    if (transferJob) { const job = transferJob; transferJob = null; job(); }
+    return;
+  }
+  const rest = restUntil - performance.now();
+  if (rest > 0) return void setTimeout(pump, rest);
+  if (pending.size) { pumpParam(); return; }
+  if (channelQueue.length) {
+    const job = channelQueue.shift();
+    if (send(job.bytes, job.what)) queueMicrotask(pump);
+    else channelQueue = [];
+    return;
+  }
+  while (queue.length && fresh.has(queue[0].m + queue[0].b)) queue.shift();
+  if (!(waiting = queue.shift() || null)) return;
+  const { m, b } = waiting, name = m === 'prog' ? 'Program' : 'Combi';
+  if (m === 'global') send(request(channel(), 0x0e), 'Global request');
+  else if (m === 'all') send(request(channel(), 0x0f), 'All data request');
+  else if (b < 0) send(request(channel(), m === 'prog' ? 0x10 : 0x19), `Current ${name} request`);
+  else send(request(channel(), REQ[m], b), COUNTS[m] ? `All ${m} request` : `${name} bank ${BANKS[b]} request`);
+  // The Multi dump (178 kB) takes about 2.8 s at the measured 64 kB/s.
+  waitTimer = setTimeout(loaded, b < 0 ? 1000 : m === 'all' ? 30000 : m === 'multi' || m === 'drums' || m === 'arp' ? 8000 : 3000, true);
+}
+// A bank arrives in about 1.2 s (measured on the X50). One that timed out is asked for again, twice at most.
+function loaded(timedOut) {
+  clearTimeout(waitTimer);
+  if (timedOut === true && waiting.b >= 0 && (waiting.tries || 0) < 2) queue.unshift({ ...waiting, tries: (waiting.tries || 0) + 1 });
+  waiting = null; restUntil = performance.now() + REST;
+  idleWait.splice(0).forEach((r) => r());
+  pump(); render();
+}
+// Not to disturb a dump in flight, a selection waits for the dump in flight, and no request starts until the selection has gone out.
+const idle = () => new Promise((r) => (waiting || paramBusy ? idleWait.push(r) : r()));
+const waitRest = async () => {
+  const delay = restUntil - performance.now();
+  if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+};
+function reserveSelection() {
+  const previous = selectionChain;
+  let release;
+  selectionChain = new Promise(resolve => { release = resolve; });
+  return { previous, release };
+}
+function loadAll() {
+  // ponytail: no current-Multi request (16 -> 4A, untried on the X50); the Multi shows once all Multis are in.
+  if (mode === 'global') want('global', 0); // the page in view first
+  else { if (mode !== 'multi' && !edit[mode] && current[mode] && !lib[mode][current[mode].bank]) want(mode, -1); want(mode, bank()); }
+  for (const m of [mode, 'combi', 'prog', 'multi']) for (let b = 0; b < ({ combi: 3, prog: 4, multi: 1 }[m] || 0); b++) want(m, b);
+  want('global', 0);
+  want('drums', 0); want('arp', 0);
+  want('all', 0);
+  render();
+}
+
+function onMessage(e) {
+  const msg = e.data;
+  if (msg[0] !== 0xf0) return channelMessage(msg);
+  if (transferLock && transferEngine) { transferEngine.feed(msg); return; }
+  let p;
+  try {
+    if ([0x50, 0x51, 0x52, 0x69, 0x6e, 0x48].includes(msg[4]) ||
+        ([0x4c, 0x4d].includes(msg[4]) && msg[6] >> 4 === 1)) readBackup(msg);
+    if (msg[4] === 0x50 && waiting && waiting.m === 'all' && !connectionSnapshot)
+      connectionSnapshot = Uint8Array.from(msg);
+    p = ingest(msg, true);
+  } catch (err) {
+    log('Invalid dump: ' + err.message); status('Invalid dump received; library unchanged.', true);
+    if (waiting) loaded(true);
+    return;
+  }
+  log(`← ${p ? p.label : 'SysEx'} (${msg.length} bytes) ${hex(msg)}`);
+  if (!p) return;
+  if (p.kind === 'inquiry') {
+    if (!p.ok) return;
+    $('ch').value = p.channel + 1;
+    status('X50 found…');
+    send(request(p.channel, 0x12), 'Mode request');
+  } else if (p.func === 0x4e) {
+    if (msg[5] !== requestedMode && msg[5] !== synthMode) { liveTarget = null; pending.clear(); selSeq++; }
+    adoptMode(msg[5]);
+  }
+  if (p.func === 0x42) applyMode(parseMode(msg));
+  if (p.func === 0x41) synthParam(msg);
+  if ((p.func === 0x23 || p.func === 0x24) && paramDone) { const done = paramDone; paramDone = null; done(p.func); }
+  if (p.func === 0x24) synthMode = null;
+  if (waiting) {
+    const expected = { prog: waiting.b < 0 ? 0x40 : 0x4c, combi: waiting.b < 0 ? 0x49 : 0x4d,
+      multi: 0x48, global: 0x51, drums: 0x52, arp: 0x69, ext: 0x6e, all: 0x50 }[waiting.m];
+    if (p.func === 0x24 || p.func === 0x26 || (p.func === expected &&
+      (!['prog', 'combi'].includes(waiting.m) || waiting.b < 0 || (msg[6] & 15) === waiting.b))) loaded();
+  }
+  if ((p.func === 0x23 || p.func === 0x24 || p.func === 0x42) && ackWait) { ackWait(p.func); ackWait = null; }
+}
+
+// The synth's mode number -> the page's mode; Demo leaves the page as it is.
+function adoptMode(m) {
+  synthMode = m;
+  if (m <= 1) mode = 'combi'; else if (m <= 3) mode = 'prog'; else if (m === MODES.multi) mode = 'multi'; else if (m === MODES.global) mode = 'global';
+  if (current[mode] && mode !== 'multi') $('bank').value = current[mode].bank;
+  render();
+}
+
+// Mode data (42): show what the X50 has selected and warn about Global settings that block selection.
+function applyMode(md) {
+  if (!md) return;
+  if (paramBusy || pending.size) { pending.clear(); selSeq++; log('Pending parameter changes cancelled after mode data changed.'); }
+  synth = md;
+  $('ch').value = md.channel + 1;
+  acceptedChannel = $('ch').value;
+  current.prog = md.prog; current.combi = md.combi; current.multi = { bank: 0, num: md.multi.num };
+  liveTarget = null;
+  adoptMode(md.mode);
+  const warn = [];
+  if (!md.enableProgramChange) warn.push('Enable Program Change is off');
+  if (!md.enableCombiChange) warn.push('Enable Combination Change is off');
+  if (!md.enableBankChange) warn.push('Enable Bank Change is off');
+  log(`X50 ch ${md.channel + 1}, ${md.modeName}, Bank Map ${md.bankMap === 'GM' ? 'GM(2), bank MSB 3F' : 'KORG, bank MSB 00'}`);
+  status(warn.length ? 'X50 Global: ' + warn.join('; ') : 'X50 connected', warn.length > 0);
+  loadAll();
+}
+
+// Program Change / Bank Select from the X50 (sent on the global channel when a sound is picked on the keyboard);
+// Song Select when a Multi is picked in Multi mode.
+function channelMessage(msg) {
+  if (msg[0] === 0xf3) { log(`← Song select ${hex(msg)}`); liveTarget = null; pending.clear(); current.multi = { bank: 0, num: msg[1] }; mix = null; return render(); }
+  const type = msg[0] & 0xf0;
+  if ((type !== 0xb0 && type !== 0xc0) || (msg[0] & 0x0f) !== channel()) return;
+  if (type === 0xb0) { if (msg[1] === 0) rxBank.msb = msg[2]; else if (msg[1] === 32) rxBank.lsb = msg[2]; return; }
+  log(`← Program change ${hex(msg)}${rxBank.lsb === null ? '' : ` after bank ${hex([rxBank.msb, rxBank.lsb])}`}`);
+  if (rxBank.msb !== 0 && rxBank.msb !== 0x3f) return; // G / GM drum banks: not in this librarian
+  const m = synthMode === null ? mode : synthMode <= 1 ? 'combi' : synthMode <= 3 ? 'prog' : null;
+  if (!m || m === 'multi') return; // in Multi mode a Program Change is for one track, not the Multi
+  const b = rxBank.lsb !== null ? rxBank.lsb : current[m] ? current[m].bank : 0;
+  liveTarget = null; pending.clear();
+  current[m] = { bank: b, num: msg[1] }; edit[m] = null; mix = null;
+  if (m === mode) $('bank').value = b;
+  render();
+}
+
+function render() {
+  // The X50 has Combi banks A-C only (a bank D request returns LOAD ERROR 01, destination does not exist).
+  $('bank').options[3].hidden = mode === 'combi';
+  if (mode === 'combi' && bank() === 3) $('bank').value = 2;
+  $('banks').hidden = mode === 'multi';
+  for (const btn of $('banks').children) { btn.hidden = mode === 'combi' && btn.value === '3'; btn.setAttribute('aria-pressed', +btn.value === bank()); }
+  $('mCombi').setAttribute('aria-pressed', mode === 'combi');
+  $('mProg').setAttribute('aria-pressed', mode === 'prog');
+  $('mMulti').setAttribute('aria-pressed', mode === 'multi');
+  // Count only the eleven automatic requests, not optional All or Ext.Control dumps.
+  const syncing = !!output() && (!!waiting || queue.length > 0);
+  $('syncBox').hidden = !syncing;
+  const done = ['combi0', 'combi1', 'combi2', 'prog0', 'prog1', 'prog2', 'prog3', 'multi0', 'global0', 'drums0', 'arp0'].filter((k) => fresh.has(k)).length;
+  $('sync').value = done;
+  $('syncText').textContent = `Synchronizing… ${Math.round(done / 11 * 100)}%`;
+  // Global page: the Combi / Program list stays in view but inert, since select() works on the list's mode.
+  // ponytail: no sound picking from the Global page; give select() its own mode if that is missed.
+  const g = mode === 'global';
+  document.querySelector('main').classList.toggle('aux', page !== 'play');
+  $('mGlobal').setAttribute('aria-pressed', g);
+  $('pages').hidden = false;
+  $('strips').hidden = $('note').hidden = g || page !== 'play';
+  $('programOverview').hidden = g || mode !== 'prog' || page !== 'play';
+  $('global').hidden = !g || page !== 'play'; document.querySelector('aside').inert = g;
+  for (const [id, name] of [['pagePlay', 'play'], ['pageEditor', 'editor'], ['pagePerform', 'perform'], ['pageCompare', 'compare'], ['pageAbout', 'about']])
+    $(id).setAttribute('aria-selected', page === name);
+  $('editorView').hidden = page !== 'editor'; $('performView').hidden = page !== 'perform';
+  $('compareView').hidden = page !== 'compare'; $('aboutView').hidden = page !== 'about';
+  $('utilities').hidden = g;
+  if (g) {
+    if (page === 'play') {
+      $('globalSettings').hidden = globalPage !== 'settings'; $('globalLibrary').hidden = globalPage === 'settings';
+      for (const [id, p] of [['gSettings', 'settings'], ['gDrums', 'drums'], ['gArps', 'arp']]) $(id).setAttribute('aria-pressed', globalPage === p);
+      if (globalPage === 'settings') renderGlobal($('globalSettings'), globalMsg, synth, {
+        editable: $('globalOfflineEdit').checked, onChange: saveGlobalField,
+      });
+      else renderGlobalLibrary();
+    }
+    if (page === 'editor') $('editorPanel').textContent = 'Select Program, Combi or Multi to edit.';
+    renderAuxiliary();
+    return;
+  }
+  const b = lib[mode][bank()], cur = current[mode], list = $('list');
+  renderOrganise();
+  const hadFocus = list.contains(document.activeElement); // the list is rebuilt below: keep the keyboard in it
+  $('vBank').setAttribute('aria-pressed', !byCat); $('vCat').setAttribute('aria-pressed', byCat);
+  const cat = byCat && mode !== 'multi'; // Multis have no category
+  $('banks').hidden = cat || mode === 'multi'; $('cat').hidden = !cat; document.querySelector('.view').hidden = mode === 'multi';
+  const cats = categoryNames(mode === 'prog' ? 'prog' : 'combi', globalMsg), catSel = $('cat');
+  if (Array.from(catSel.options, (o) => o.text).join('|') !== cats.join('|')) { const v = catSel.value || 0; catSel.replaceChildren(...cats.map((c, i) => new Option(c, i))); catSel.value = v; }
+  // Search and Category list every loaded bank of the mode (Combi A-C); otherwise the bank in view.
+  // ponytail: rebuilt on every render (up to 512 rows); fine at this size.
+  const q = $('q').value.trim().toLowerCase(), filtered = q || cat, rows = [];
+  for (let k = 0; k < { combi: 3, prog: 4, multi: 1 }[mode]; k++) if (lib[mode][k] && (filtered || k === bank())) lib[mode][k].items.forEach((it, i) => {
+    if ((!q || it.name.toLowerCase().includes(q)) && (!cat || category(mode, it.data) === +catSel.value)) rows.push({ k, i, name: it.name });
+  });
+  if (filtered && !rows.length) {
+    const li = document.createElement('li'); li.className = 'empty';
+    li.textContent = Object.keys(lib[mode]).length ? 'No match in the loaded banks.' : 'No bank loaded yet: connect the X50 or open a .syx file (⚙).';
+    list.replaceChildren(li);
+  } else if (!filtered && !b) {
+    const li = document.createElement('li'); li.className = 'empty';
+    const busy = output() && [waiting, ...queue].some((q) => q && q.m === mode && q.b === bank());
+    const what = mode === 'multi' ? 'Multis' : 'Bank ' + BANKS[bank()];
+    li.textContent = busy ? `Loading ${what}…` : `${what}: connect the X50 or open a .syx file (⚙).`;
+    list.replaceChildren(li);
+  } else {
+    list.replaceChildren(...rows.map(({ k, i, name }) => {
+      const li = document.createElement('li'), btn = document.createElement('button');
+      btn.textContent = `${code(k, i)} ${name}`;
+      if (cur && cur.bank === k && cur.num === i) btn.setAttribute('aria-current', 'true');
+      // A result also puts its bank in view, so clearing the search lands on it.
+      btn.onclick = () => { if (mode !== 'multi') $('bank').value = k; select(k, i); };
+      li.append(btn); return li;
+    }));
+  }
+  const sel = list.querySelector('[aria-current]');
+  if (hadFocus && sel) { sel.focus(); sel.scrollIntoView({ block: 'nearest' }); }
+  const it = cur && (lib[mode][cur.bank] ? lib[mode][cur.bank].items[cur.num] : edit[mode]);
+  $('num').textContent = cur ? code(cur.bank, cur.num) : '---';
+  $('name').textContent = it ? it.name : cur && output() ? 'Loading…' : 'No data yet';
+  if (page === 'play') {
+    renderStrips(it);
+    if (mode === 'prog') renderProgramOverview($('programOverview'), group => {
+      editorPage = group; page = 'editor'; render();
+    });
+  }
+  if (page === 'editor') renderIntegratedEditor(it);
+  renderAuxiliary();
+}
+
+function renderOrganise() {
+  const cur = current[mode], b = cur && lib[mode][cur.bank], item = b && b.items[cur.num];
+  $('organiseSource').textContent = item ? `${mode === 'multi' ? 'Multi' : mode === 'prog' ? 'Program' : 'Combi'} ${code(cur.bank, cur.num)}${b.modified ? ' · modified' : ''}` : 'Select a sound';
+  const options = Object.keys(lib[mode]).map(Number).sort((a, b) => a - b);
+  const picker = $('destBank'), previous = picker.value;
+  picker.replaceChildren(...options.map((n) => new Option(mode === 'multi' ? 'Multi' : BANKS[n], n)));
+  if (options.includes(+previous) && previous !== '') picker.value = previous;
+  else if (cur) picker.value = cur.bank;
+  for (const id of ['renameSound', 'copySound', 'moveSound', 'swapSound', 'initialiseSound']) $(id).disabled = !item;
+}
+
+function organise(operation) {
+  try {
+    if (output() && (waiting || queue.length || selecting || paramBusy)) throw new Error('Wait for synchronization and MIDI activity to finish before editing.');
+    const cur = current[mode], sourceEntry = cur && lib[mode][cur.bank];
+    if (!sourceEntry) throw new Error('Select a loaded sound first.');
+    const destKey = Number($('destBank').value), destEntry = lib[mode][destKey];
+    const to = Number($('destSlot').value), initial = Number($('initialSlot').value);
+    if (!destEntry || $('destSlot').value === '' || !Number.isInteger(to) || to < 0 || to > 127 ||
+        $('initialSlot').value === '' || !Number.isInteger(initial) || initial < 0 || initial > 127)
+      throw new Error('Choose a loaded destination and slot numbers from 0 to 127.');
+    const source = X50LibraryOps.read(sourceEntry.msg);
+    const destination = destEntry === sourceEntry ? source : X50LibraryOps.read(destEntry.msg);
+    let result;
+    if (operation === 'rename') result = { source: X50LibraryOps.rename(source, cur.num, $('organiseName').value) };
+    else if (operation === 'initialise') result = { source: X50LibraryOps.initialise(source, cur.num, destination.items[initial]) };
+    else if (operation === 'move' && destination !== source)
+      result = X50LibraryOps.moveToInitial(source, cur.num, destination, to, destination.items[initial]);
+    else result = X50LibraryOps.transfer(operation, source, cur.num, destination, to);
+    const updates = operation === 'copy' && destination !== source ? [] : [[cur.bank, result.source]];
+    if (result.destination && result.destination !== result.source) updates.push([destKey, result.destination]);
+    const messages = updates.map(([key, data]) => [key, X50LibraryOps.build(data)]);
+    for (const [key, message] of messages) {
+      ingest(message); lib[mode][key].modified = true;
+      try { localStorage.setItem('x50:modified:' + mode + key, '1'); }
+      catch (err) { log('Modified state not saved: ' + err.message); status('Modified state could not be cached; save your library.', true); }
+    }
+    mix = null; render();
+    $('organiseStatus').textContent = 'Offline edit applied; modified banks have not been sent to the X50.';
+  } catch (err) {
+    $('organiseStatus').textContent = 'Edit failed: ' + err.message;
+    log('Edit failed: ' + err.message);
+  }
+}
+for (const [id, operation] of [['renameSound', 'rename'], ['copySound', 'copy'], ['moveSound', 'move'], ['swapSound', 'swap'], ['initialiseSound', 'initialise']])
+  $(id).onclick = () => organise(operation);
+
+let editorSequence = 0, editorPage = null;
+function saveEditorItem(data) {
+  const cur = current[mode], entry = cur && lib[mode][cur.bank];
+  if (!entry) throw new Error('Select a loaded bank item first.');
+  const bankData = X50LibraryOps.read(entry.msg);
+  bankData.items[cur.num] = data.slice();
+  const message = X50LibraryOps.build(bankData), key = mode + cur.bank;
+  lib[mode][cur.bank] = { msg: message, items: items(message), modified: true };
+  try {
+    localStorage.setItem('x50:' + key, btoa(Array.from(message, c => String.fromCharCode(c)).join('')));
+    localStorage.setItem('x50:modified:' + key, '1');
+  } catch (err) {
+    log('Modified state not saved: ' + err.message);
+    status('Modified state could not be cached; save your library.', true);
+  }
+  $('editorStatus').textContent = 'Offline change applied; the modified bank has not been sent.';
+}
+function renderIntegratedEditor(item) {
+  const cur = current[mode], entry = cur && lib[mode][cur.bank];
+  if (!item || !entry) { $('editorPanel').textContent = 'Select a loaded sound to view its parameters.'; return; }
+  const picker = $('utilityBank'), previous = picker.value;
+  const banks = Object.keys(lib[mode]).map(Number).sort((a, b) => a - b);
+  picker.replaceChildren(...banks.map(n => new Option(mode === 'multi' ? 'Multi' : BANKS[n], n)));
+  picker.value = banks.includes(+previous) && previous !== '' ? previous : cur.bank;
+  for (const button of $('utilities').querySelectorAll('[data-utility]'))
+    button.disabled = mode !== 'prog' && ['copyOsc', 'swapOsc'].includes(button.dataset.utility);
+  renderEditor($('editorPanel'), {
+    kind: mode, data: item.data, live: $('offlineEdit').checked || $('liveEdit').checked,
+    offline: $('offlineEdit').checked && !$('liveEdit').checked,
+    page: editorPage,
+    programs: Object.keys(lib.prog).map(Number).filter(n => n >= 0 && n < 4).sort((a, b) => a - b)
+      .flatMap(bank => lib.prog[bank].items.map((item, slot) => ({ bank, slot, name: item.name }))),
+    onChange(change) {
+      if (change.offlineOnly && (!$('offlineEdit').checked || $('liveEdit').checked))
+        throw new Error('Enable offline edits and turn off live edits first.');
+      if ($('liveEdit').checked) {
+        const target = liveTarget;
+        if (!output() || !synth || !target || target.mode !== mode || target.bank !== cur.bank ||
+            target.num !== cur.num || selecting || waiting || transferLock || transportPoisoned)
+          throw new Error('Select the sound on the connected X50 and wait for MIDI activity before live editing.');
+      }
+      saveEditorItem(change.data);
+      if ($('liveEdit').checked) {
+        pending.set('editor:' + ++editorSequence,
+          { md: change.mode, n: change.id, sub: change.sub, value: change.value, what: 'Live editor parameter', generation: selSeq });
+        pump();
+      }
+    },
+  });
+  editorPage = null;
+}
+$('offlineEdit').onchange = () => render();
+$('liveEdit').onchange = () => {
+  if (!$('liveEdit').checked) {
+    if (pending.size || paramBusy) status('Pending parameter changes cancelled; an already sent change cannot be recalled.', true);
+    pending.clear(); selSeq++;
+  }
+  render();
+};
+for (const button of $('utilities').querySelectorAll('[data-utility]')) button.onclick = () => {
+  try {
+    if (output() && (waiting || queue.length || selecting || paramBusy || pending.size))
+      throw new Error('Wait for synchronization and MIDI activity to finish.');
+    const cur = current[mode], entry = cur && lib[mode][cur.bank];
+    const sourceBank = lib[mode][Number($('utilityBank').value)], slot = Number($('utilitySlot').value);
+    if (!entry || !sourceBank || $('utilitySlot').value === '' || !Number.isInteger(slot) || slot < 0 || slot > 127)
+      throw new Error('Choose a loaded source bank and slot.');
+    const source = sourceBank.items[slot].data, destination = entry.items[cur.num].data;
+    const from = Number($('utilityFrom').value), to = Number($('utilityTo').value);
+    const operations = {
+      copyOsc: () => UtilityOps.copyOscillator(source, destination, from, to),
+      swapOsc: () => UtilityOps.swapOscillators(destination),
+      copyIfx: () => UtilityOps.copyInsertEffect(mode, source, destination),
+      copyMfx: () => UtilityOps.copyMasterEffect(mode, source, destination, from, to),
+      swapMfx: () => UtilityOps.swapMasterEffects(mode, destination),
+      copyArp: () => UtilityOps.copyArpeggiator(mode, source, destination, from, to),
+    };
+    saveEditorItem(operations[button.dataset.utility]());
+    mix = null; render();
+  } catch (err) { $('editorStatus').textContent = 'Utility failed: ' + err.message; log('Utility failed: ' + err.message); }
+};
+
+function queueChannel(bytes, what) {
+  if (!output() || transferLock || transportPoisoned) {
+    status('MIDI unavailable or locked: performance message not sent.', true);
+    return;
+  }
+  channelQueue.push({ bytes, what }); pump();
+}
+function renderAuxiliary() {
+  if (page !== 'perform' && performanceCleanup) {
+    performanceCleanup(); performanceCleanup = null; performanceChannel = null;
+  }
+  if (page === 'perform' && (!performanceCleanup || performanceChannel !== channel())) {
+    if (performanceCleanup) performanceCleanup();
+    performanceChannel = channel();
+    performanceCleanup = renderPerform($('performPanel'), { channel: performanceChannel,
+      send: bytes => queueChannel(bytes, 'Performance') });
+  }
+  if (page === 'about') renderAbout($('aboutView'), VERSION);
+}
+for (const [id, p] of [['pagePlay', 'play'], ['pageEditor', 'editor'], ['pagePerform', 'perform'], ['pageCompare', 'compare'], ['pageAbout', 'about']])
+  $(id).onclick = () => { page = p; render(); };
+$('localOff').onclick = () => queueChannel(localControlMessages(channel(), true).start, 'Local Control off');
+$('localOn').onclick = () => queueChannel(localControlMessages(channel(), true).exit, 'Local Control on');
+let acceptedChannel = $('ch').value;
+$('ch').onchange = () => {
+  if (!$('ch').checkValidity() || !Number.isInteger(Number($('ch').value))) {
+    $('ch').value = acceptedChannel;
+    status('MIDI channel must be an integer from 1 to 16.', true);
+    return;
+  }
+  acceptedChannel = $('ch').value;
+  liveTarget = null; pending.clear(); channelQueue = [];
+  if (paramBusy) {
+    transportPoisoned = true;
+    if (paramDone) { const done = paramDone; paramDone = null; done(0x24); }
+    status('Channel changed during a parameter change; reload and resynchronize.', true);
+  }
+  render();
+};
+$('compareRun').onclick = async () => {
+  const summary = $('compareSummary'), resultEl = $('compareResults');
+  summary.textContent = ''; resultEl.replaceChildren();
+  try {
+    const leftFile = $('compareLeft').files[0], rightFile = $('compareRight').files[0];
+    if (!rightFile) throw new Error('Choose a right-hand .syx file.');
+    const parts = Object.values(lib).flatMap(group => Object.values(group).map(entry => entry.msg));
+    if (globalMsg) parts.unshift(globalMsg);
+    if (!leftFile && !parts.length) throw new Error('Load a library or choose a left-hand file.');
+    const left = leftFile ? new Uint8Array(await leftFile.arrayBuffer()) : writeBackup(parts);
+    const right = new Uint8Array(await rightFile.arrayBuffer());
+    const results = LibraryCompare.compare(LibraryCompare.parseLibrary(left), LibraryCompare.parseLibrary(right));
+    summary.textContent = ['identical', 'different', 'moved', 'left only', 'right only']
+      .map(s => `${results.filter(r => r.status === s).length} ${s}`).join(' · ');
+    const order = { different: 0, moved: 1, 'left only': 2, 'right only': 3, identical: 4 };
+    for (const r of results.sort((a, b) => order[a.status] - order[b.status])) {
+      const item = r.left || r.right, card = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = `${r.status}: ${item.kind} ${r.left?.slot || '—'} → ${r.right?.slot || '—'} ${item.name}`;
+      card.append(heading);
+      for (const p of r.parameters) {
+        const line = document.createElement('div');
+        const indices = Object.entries(p.indices).map(([name, value]) => `${name} ${value}`).join(', ');
+        line.textContent = `${p.group} / ${p.name}${indices ? ' (' + indices + ')' : ''}: ${Array.isArray(p.left) ? p.left.join(' ') : p.left} → ${Array.isArray(p.right) ? p.right.join(' ') : p.right}`;
+        card.append(line);
+      }
+      if (r.unknown.length) {
+        const line = document.createElement('div'); line.textContent = 'Other changed byte offsets: ' + r.unknown.join(', '); card.append(line);
+      }
+      resultEl.append(card);
+    }
+  } catch (err) { summary.textContent = 'Compare failed: ' + err.message; log(summary.textContent); }
+};
+
+function cacheGlobalEdit(key, message) {
+  try {
+    localStorage.setItem('x50:' + key, btoa(Array.from(message, c => String.fromCharCode(c)).join('')));
+    localStorage.setItem('x50:modified:' + (key === 'global' ? 'global0' : key), '1');
+  } catch (err) {
+    log('Modified state not saved: ' + err.message);
+    status('Modified state could not be cached; save your library.', true);
+  }
+  $('globalEditStatus').textContent = 'Offline change applied; save a .syx backup.';
+}
+function saveGlobalField(spec, value) {
+  if (!$('globalOfflineEdit').checked || !globalMsg) throw new Error('Enable offline edits and load Global first.');
+  const raw = decode7(globalMsg.slice(6, -1));
+  const next = X50GlobalEdit.setField(raw, 'global', spec, value);
+  globalMsg = packedDump(globalMsg.slice(0, 6), next);
+  globalModified = true; cacheGlobalEdit('global', globalMsg);
+  render();
+}
+function saveRhythmItem(kind, data) {
+  const entry = lib[kind][0], index = globalSelection[kind];
+  if (!$('globalOfflineEdit').checked || !entry) throw new Error('Enable offline edits and load the section first.');
+  const raw = decode7(entry.msg.slice(8, -1));
+  raw.set(data, index * data.length);
+  const message = packedDump(entry.msg.slice(0, 8), raw);
+  lib[kind][0] = { msg: message, items: items(message), modified: true };
+  cacheGlobalEdit(kind + '0', message);
+  renderGlobalLibrary();
+}
+$('globalOfflineEdit').onchange = () => render();
+
+// Selecting and editing these library pages never sends MIDI.
+function renderGlobalLibrary() {
+  const el = $('globalLibrary'), kind = globalPage, bankData = lib[kind][0];
+  if (!bankData) { el.textContent = `${kind === 'drums' ? 'Drum Kits' : 'Arpeggio Patterns'} not read yet: connect the X50 or open a .syx file (⚙).`; return; }
+  const chooser = document.createElement('label'), picker = document.createElement('select');
+  chooser.textContent = kind === 'drums' ? 'Drum Kit ' : 'Arpeggio Pattern ';
+  picker.setAttribute('aria-label', chooser.textContent.trim());
+  bankData.items.forEach((it, i) => picker.add(new Option(`${kind === 'arp' ? 'U' : ''}${pad3(i)} ${it.name}`, i)));
+  picker.value = globalSelection[kind];
+  picker.onchange = () => { globalSelection[kind] = +picker.value; renderGlobalLibrary(); };
+  chooser.append(picker);
+  const data = bankData.items[globalSelection[kind]].data, controls = [chooser];
+  if (kind === 'drums') {
+    const label = document.createElement('label'), keys = document.createElement('select');
+    label.textContent = ' Key '; keys.setAttribute('aria-label', 'Drum key');
+    for (let i = 0; i < 128; i++) keys.add(new Option(`${i} (${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][i % 12]}${Math.floor(i / 12) - 1})`, i));
+    keys.value = drumKey; keys.onchange = () => { drumKey = +keys.value; renderGlobalLibrary(); };
+    label.append(keys); controls.push(label);
+  }
+  if ($('globalOfflineEdit').checked) {
+    const sourceLabel = document.createElement('label'), source = document.createElement('select');
+    sourceLabel.textContent = ' Copy from '; source.setAttribute('aria-label', 'Copy source item');
+    bankData.items.forEach((it, i) => source.add(new Option(`${pad3(i)} ${it.name}`, i)));
+    source.value = rhythmSource[kind]; source.onchange = () => { rhythmSource[kind] = Number(source.value); };
+    sourceLabel.append(source); controls.push(sourceLabel);
+    const whole = document.createElement('button'); whole.type = 'button';
+    whole.textContent = kind === 'drums' ? 'Copy kit to selected' : 'Copy pattern to selected';
+    whole.onclick = () => {
+      try {
+        const from = bankData.items[rhythmSource[kind]].data;
+        saveRhythmItem(kind, kind === 'drums' ? X50GlobalEdit.copyKit(from, data) : X50GlobalEdit.copyPattern(from, data));
+      } catch (err) { $('globalEditStatus').textContent = 'Copy failed: ' + err.message; }
+    };
+    controls.push(whole);
+    const fromLabel = document.createElement('label'), from = document.createElement('input');
+    fromLabel.textContent = kind === 'drums' ? ' Source key ' : ' Source step ';
+    from.type = 'number'; from.min = kind === 'drums' ? 0 : 1; from.max = kind === 'drums' ? 127 : 48;
+    from.value = rhythmFrom[kind] + (kind === 'arp' ? 1 : 0);
+    from.setAttribute('aria-label', fromLabel.textContent.trim());
+    from.onchange = () => { rhythmFrom[kind] = from.value === '' ? NaN : Number(from.value) - (kind === 'arp' ? 1 : 0); };
+    fromLabel.append(from); controls.push(fromLabel);
+    if (kind === 'arp') {
+      const toLabel = document.createElement('label'), to = document.createElement('input');
+      toLabel.textContent = ' Destination step '; to.type = 'number'; to.min = 1; to.max = 48;
+      to.value = rhythmToStep + 1; to.setAttribute('aria-label', 'Destination step');
+      to.onchange = () => { rhythmToStep = to.value === '' ? NaN : Number(to.value) - 1; };
+      toLabel.append(to); controls.push(toLabel);
+    }
+    const copy = document.createElement('button'); copy.type = 'button';
+    copy.textContent = kind === 'drums' ? 'Copy key to selected' : 'Copy step to destination';
+    copy.onclick = () => {
+      try {
+        const sourceItem = bankData.items[rhythmSource[kind]].data;
+        saveRhythmItem(kind, kind === 'drums'
+          ? X50GlobalEdit.copyKey(sourceItem, data, rhythmFrom.drums, drumKey)
+          : X50GlobalEdit.copyStep(sourceItem, data, rhythmFrom.arp, rhythmToStep));
+      } catch (err) { $('globalEditStatus').textContent = 'Copy failed: ' + err.message; }
+    };
+    controls.push(copy);
+  }
+  // ponytail: the per-step tone bit ordering is unverified, so the tone grid is not shown.
+  const specs = kind === 'drums'
+    ? DRUMKIT_PARAMS.filter((f) => f.name === 'Name' || f.key === drumKey)
+    : ARP_PATTERN_PARAMS.filter((f) => f.group === 'Pattern' || f.group === 'Tone' || f.group === 'Step' && f.name !== 'Tone Enable');
+  const sections = new Map();
+  for (const f of specs) {
+    const title = kind === 'arp' && f.group === 'Step' ? `Step ${f.step + 1}` : f.group;
+    if (!sections.has(title)) sections.set(title, []);
+    const value = field(data, f), shown = f.len ? String.fromCharCode(...value).trimEnd() :
+      typeof f.values === 'object' && f.values[value] !== undefined ? f.values[value] : value;
+    sections.get(title).push([f.tone === undefined ? f.name : `${f.name} ${f.tone + 1}`, String(shown), f, value]);
+  }
+  const nodes = [...controls];
+  for (const [title, rows] of sections) {
+    const h = document.createElement('h3'), dl = document.createElement('dl'); h.textContent = title;
+    for (const [name, value, spec, raw] of rows) {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = name;
+      if (!$('globalOfflineEdit').checked) dd.textContent = value;
+      else {
+        const options = typeof spec.values === 'object' && spec.max - spec.min < 32 &&
+          Array.from({ length: spec.max - spec.min + 1 }, (_, i) => spec.min + i)
+            .every(n => Object.prototype.hasOwnProperty.call(spec.values, n));
+        const input = document.createElement(options ? 'select' : 'input');
+        input.setAttribute('aria-label', `${title} ${name}`);
+        if (spec.len) { input.type = 'text'; input.maxLength = spec.len; input.value = value; }
+        else if (options) {
+          for (let n = spec.min; n <= spec.max; n++) input.add(new Option(spec.values[n], n));
+          if (raw < spec.min || raw > spec.max) {
+            const stored = new Option(`${raw} (unsupported stored value)`, raw);
+            stored.disabled = true; input.add(stored);
+          }
+          input.value = raw;
+        }
+        else { input.type = 'number'; input.min = spec.min; input.max = Math.max(spec.max, ...Object.keys(typeof spec.values === 'object' ? spec.values : {}).map(Number)); input.step = '1'; input.value = raw; }
+        input.onchange = () => {
+          try {
+            const v = spec.len ? input.value : input.value === '' ? NaN : Number(input.value);
+            if (spec.name === 'Bus Select' && !(v in spec.values)) throw new RangeError('Choose a listed bus value.');
+            saveRhythmItem(kind, X50GlobalEdit.setField(data, kind === 'drums' ? 'drumKit' : 'arpPattern', spec, v));
+          } catch (err) { $('globalEditStatus').textContent = 'Edit failed: ' + err.message; input.setCustomValidity(err.message); input.reportValidity(); input.setCustomValidity(''); }
+        };
+        if (spec.values) input.title = typeof spec.values === 'string' ? spec.values :
+          Object.entries(spec.values).map(([v, label]) => `${v}: ${label}`).join(', ');
+        dd.append(input);
+      }
+      row.append(dt, dd); dl.append(row);
+    }
+    nodes.push(h, dl);
+  }
+  el.replaceChildren(...nodes);
+}
+for (const [id, page] of [['gSettings', 'settings'], ['gDrums', 'drums'], ['gArps', 'arp']]) $(id).onclick = () => {
+  globalPage = page;
+  if (page !== 'settings') want(page, 0, true);
+  render();
+};
+
+// Live mixer for the Combi or Multi sounding on the synth. Fader, M and S change a timbre's / track's volume in
+// the X50's edit buffer (parameter change 41, parameter n,02); nothing is written to memory and selecting it
+// again restores it. The X50 has no mute parameter, so mute and solo are volume 0.
+// Korg numbers Combi Play timbres n = 0-7 (TABLE 5) but Multi tracks n = 1-16 (TABLE 3, mode 4).
+// ponytail: the Multi numbering is from the document only, not tried on the X50; if it is off by one, change base.
+const MIXER = { combi: { mode: MODES.combiPlay, base: 0, unit: 'Timbre' }, multi: { mode: MODES.multi, base: 1, unit: 'Track' } };
+let mix = null;
+const audible = (mx, i) => (mx.solo.includes(true) ? mx.solo[i] : !mx.mute[i]);
+// Parameter changes go out one at a time: the next one waits for the X50's 23 / 24 answer (or 150 ms).
+// Seen on the X50: messages sent in a burst are dropped (4 sent, 3 answered; a pan drag, none answered).
+// A newer value for the same parameter replaces the one still waiting, so a drag sends what the synth can take.
+const pending = new Map();
+let paramBusy = false, paramDone = null;
+function sendParam(i, sub, value, what) {
+  if (transferLock || transportPoisoned) return status('MIDI locked during or after transfer.', true);
+  if (!output()) return status('No MIDI output: parameter change was not sent.', true);
+  const md = mix.cfg.mode, n = i + mix.cfg.base;
+  pending.set([md, n, sub].join(), { md, n, sub, value, what, generation: selSeq }); pump();
+}
+async function pumpParam() {
+  if (paramBusy) return;
+  paramBusy = true;
+  const [k, p] = pending.entries().next().value;
+  pending.delete(k);
+  const sendAndWait = (bytes, what) => new Promise((resolve) => {
+    const timer = setTimeout(() => { if (paramDone === done) { paramDone = null; resolve(null); } }, 1000);
+    const done = (code) => { clearTimeout(timer); resolve(code); };
+    paramDone = done;
+    if (!send(bytes, what)) { clearTimeout(timer); paramDone = null; resolve(null); }
+  });
+  let result = 0x23;
+  if (synthMode !== p.md) {
+    requestedMode = p.md;
+    result = await sendAndWait(modeChange(channel(), p.md), 'Mode change for parameter');
+    requestedMode = null;
+    if (result === 0x23) synthMode = p.md;
+  }
+  if (result === 0x23 && !transportPoisoned && p.generation === selSeq)
+    result = await sendAndWait(paramChange(channel(), p.md, p.n, p.sub, p.value), p.what);
+  if (result !== 0x23) {
+    pending.clear(); channelQueue = []; transportPoisoned = true;
+    status('Parameter change failed or timed out; reload and resynchronize.', true);
+    log('Parameter change failed or timed out; later MIDI messages stopped.');
+  }
+  paramBusy = false;
+  idleWait.splice(0).forEach((r) => r());
+  pump();
+}
+
+function pushMix() {
+  mix.vol.forEach((v, i) => {
+    const eff = audible(mix, i) ? v : 0;
+    if (eff !== mix.sent[i]) { mix.sent[i] = eff; sendParam(i, 0x02, eff, `${mix.cfg.unit} ${i + 1} volume ${eff}`); }
+  });
+}
+
+// The X50 sends the same 41 when a value is changed on its panel (seen on hardware for Combi): follow volume and pan.
+function synthParam(msg) {
+  const p = parseParamChange(msg);
+  if (!p || !mix || mix.cfg !== MIXER[mode] || (mode === 'multi' ? p.mode !== MODES.multi : p.mode > 1)) return;
+  const n = p.id - mix.cfg.base, v = p.value;
+  if (n < 0 || n >= mix.vol.length || v < 0 || v > 127) return;
+  if (p.sub === 1) { mix.pan[n] = v; return paintPan($('strips').children[n], v); }
+  if (p.sub !== 2) return;
+  mix.vol[n] = mix.sent[n] = v;
+  const fader = $('strips').children[n].querySelector('.fader');
+  fader.value = v; fader.title = 'Volume ' + v;
+}
+
+function paintPan(strip, p) {
+  const off = p ? p - 64 : 0, fill = strip.querySelector('.panbar i');
+  strip.querySelector('.pan').textContent = p === null ? '–' : !p ? 'RND' : off ? (off < 0 ? 'L' : 'R') + Math.abs(off) : 'C';
+  strip.querySelector('.panbar').title = p === null ? '' : 'Pan ' + panText(p);
+  strip.querySelector('.panin').value = p || 64;
+  fill.style.left = (off < 0 ? 50 + off / 63 * 50 : 50) + '%';
+  fill.style.width = Math.abs(off) / 63 * 50 + '%';
+}
+
+function renderStrips(item) {
+  // Program names come from the Program banks already read; otherwise just bank:number.
+  const cfg = MIXER[mode], count = mode === 'multi' ? 16 : 8;
+  const t = cfg && item ? timbres(item.data, count).map((v) => {
+    // Korg bank 0-6 = A-E, G, g(d); the GM banks G and g(d) count 001-128.
+    const id = (['A', 'B', 'C', 'D', 'E', 'G', 'g(d)'][v.bank] || '?') + ':' + pad3(v.num + (v.bank > 4));
+    const p = lib.prog[v.bank] && lib.prog[v.bank].items[v.num];
+    return { id, name: p ? p.name : '', pan: v.pan, volume: v.volume };
+  }) : null;
+  const cur = current[mode], key = t && cur ? mode + cur.bank + ':' + cur.num : null;
+  if (t && (!mix || mix.key !== key)) mix = { key, cfg, pan: t.map((v) => v.pan), vol: t.map((v) => v.volume), sent: t.map((v) => v.volume), mute: Array(count).fill(false), solo: Array(count).fill(false) };
+  const mx = mix;
+  // ponytail: the strips are rebuilt on every render, so a bank arriving mid-drag drops the drag; patch in place if it annoys.
+  const u = cfg ? cfg.unit : 'Timbre';
+  $('strips').replaceChildren(...Array.from({ length: count }, (_, i) => {
+    const d = document.createElement('div'); d.className = 'strip';
+    const v = t ? t[i] : null;
+    d.innerHTML = `<span class="n">${i + 1}</span><div class="prog"><small></small><b></b></div><div class="ms"><button class="m" aria-pressed="false" aria-label="Mute ${u} ${i + 1}">M</button><button class="s" aria-pressed="false" aria-label="Solo ${u} ${i + 1}">S</button></div><div class="panbar"><i></i><span class="pan"></span><input class="panin" type="range" min="1" max="127" aria-label="${u} ${i + 1} pan"></div><div class="fwrap"><input class="fader" type="range" min="0" max="127" aria-label="${u} ${i + 1} volume"></div>`;
+    d.querySelector('.prog small').textContent = v ? v.id : '–';
+    // A zero-width space lets a name also wrap at a lowercase-to-uppercase step (ClassicAna|Pad).
+    d.querySelector('.prog b').textContent = v ? v.name.replace(/([a-z])([A-Z])/g, '$1​$2') : '';
+    d.querySelector('.prog').title = v ? v.id + ' ' + v.name : '';
+    // Pan like a Cubase panner: a bar filled from the centre line towards L or R. Stored 0 = Random, 64 = centre.
+    // Drag it (or use the arrow keys) to pan, double-click for centre: sends parameter n,01.
+    const pan = d.querySelector('.panin');
+    pan.disabled = !v;
+    paintPan(d, v ? mx.pan[i] : null);
+    const setPan = (p) => { mx.pan[i] = p; paintPan(d, p); sendParam(i, 0x01, p, `${u} ${i + 1} pan ${panText(p)}`); };
+    pan.oninput = () => setPan(+pan.value);
+    pan.ondblclick = () => setPan(64);
+    const fader = d.querySelector('.fader'), m = d.querySelector('.m'), s = d.querySelector('.s');
+    fader.disabled = m.disabled = s.disabled = !v;
+    if (!v) { fader.value = 0; return d; }
+    const paint = () => {
+      fader.value = mx.vol[i]; fader.title = 'Volume ' + mx.vol[i];
+      m.setAttribute('aria-pressed', mx.mute[i]); s.setAttribute('aria-pressed', mx.solo[i]);
+      for (const [j, el] of Array.from($('strips').children).entries()) el.classList.toggle('off', !audible(mx, j));
+    };
+    fader.oninput = () => { mx.vol[i] = +fader.value; fader.title = 'Volume ' + mx.vol[i]; pushMix(); };
+    // Double-click puts the fader back on the volume stored in the Combi / Multi.
+    fader.ondblclick = () => { fader.value = v.volume; fader.oninput(); };
+    m.onclick = () => { mx.mute[i] = !mx.mute[i]; pushMix(); paint(); };
+    s.onclick = () => { mx.solo[i] = !mx.solo[i]; pushMix(); paint(); };
+    fader.value = mx.vol[i]; fader.title = 'Volume ' + mx.vol[i];
+    m.setAttribute('aria-pressed', mx.mute[i]); s.setAttribute('aria-pressed', mx.solo[i]);
+    d.classList.toggle('off', !audible(mx, i));
+    return d;
+  }));
+  $('note').textContent = mode === 'prog' ? 'Open Editor for Program parameters.'
+    : item ? 'Read the Program banks too to see program names in the strips.' : '';
+}
+
+// Select a sound on the synth: learn its Bank Map if not known yet (12 -> 42), put it in Combi Play /
+// Prog Play if it is not (4E, wait for 23), then Bank Select (MSB 00 for KORG map, 3F for GM(2); LSB = bank)
+// and Program Change on the global channel. Without a known map only the Program Change is sent.
+// A Multi is put in Multi mode (4E 04), then picked with Song Select F3 nn, which the X50 receives in Multi mode only.
+async function select(b, num) {
+  if (transferLock || transportPoisoned) return status('MIDI locked during or after transfer.', true);
+  liveTarget = null; pending.clear();
+  current[mode] = { bank: b, num }; edit[mode] = null; mix = null;
+  render();
+  if (!output()) return status('No MIDI output: the X50 did not change. Connect it and click ⚙', true);
+  const m = mode, target = { combi: MODES.combiPlay, prog: MODES.progPlay, multi: MODES.multi }[m], my = ++selSeq;
+  const reservation = reserveSelection();
+  selecting++;
+  try {
+    await reservation.previous; await idle(); await waitRest();
+    if (my === selSeq && !transportPoisoned && await sendSelect(m, target, b, num) && my === selSeq && mode === m)
+      liveTarget = { mode: m, bank: b, num };
+  }
+  finally { selecting--; restUntil = performance.now() + REST; reservation.release(); pump(); }
+}
+async function sendSelect(m, target, b, num) {
+  if (!synth) {
+    send(request(channel(), 0x12), 'Mode request'); await ack(500);
+    // The mode data just moved the page to the synth's state; put the user's pick back.
+    mode = m; current[m] = { bank: b, num }; $('bank').value = b; render();
+  }
+  if (synthMode !== target) {
+    requestedMode = target;
+    send(modeChange(channel(), target), 'Mode change to ' + MODE_NAMES[target]);
+    const reply = await ack(1000);
+    requestedMode = null;
+    if (reply !== 0x23) {
+      synthMode = null; transportPoisoned = true; pending.clear(); channelQueue = [];
+      status('Mode change failed or timed out; reload and resynchronize.', true); return false;
+    }
+    synthMode = target;
+  }
+  if (m === 'multi') return send([0xf3, num & 0x7f], 'Song select (Multi ' + pad3(num) + ')');
+  const what = ['Bank select MSB', 'Bank select LSB', 'Program change'];
+  const msgs = synth ? programChange(channel(), b, num, synth.bankMap) : [[0xc0 | channel(), num & 0x7f]];
+  if (!synth) log('Bank Map unknown (no mode data from the X50): sending Program Change only, bank unchanged.');
+  const sent = msgs.every((m, i) => send(m, what[i + 3 - msgs.length]));
+  return sent && !!synth;
+}
+
+// Port choice: the user's pick if still present, else the best-named X50 port, else the first one.
+const portRank = (name) => (/^X50$/i.test(name) ? 3 : /X50/i.test(name) && !/KEYBOARD/i.test(name) ? 2 : /X50/i.test(name) ? 1 : 0);
+function fillPorts() {
+  if (transferLock || paramBusy || selecting) {
+    if (transferEngine) transferEngine.abort();
+    transportPoisoned = true;
+    pending.clear(); channelQueue = []; liveTarget = null;
+    if (paramDone) { const done = paramDone; paramDone = null; done(0x24); }
+    status('MIDI ports changed during activity; reload and resynchronize.', true);
+    return;
+  }
+  for (const [sel, ports] of [[$('in'), midi.inputs], [$('out'), midi.outputs]]) {
+    const list = Array.from(ports.values());
+    sel.replaceChildren(...list.map((p) => new Option(p.name, p.id)));
+    const best = list.slice().sort((a, b) => portRank(b.name) - portRank(a.name))[0];
+    sel.value = list.some((p) => p.id === sel.dataset.user) ? sel.dataset.user : best ? best.id : '';
+  }
+  for (const p of midi.inputs.values()) p.onmidimessage = p.id === $('in').value ? onMessage : null;
+  const out = output();
+  if (!out) { inquiredOut = null; $('liveEdit').checked = false; return status('No MIDI output found: nothing reaches the X50. Connect it and click ⚙', true); }
+  if (out.id === inquiredOut) return;
+  $('liveEdit').checked = false;
+  inquiredOut = out.id; synth = null; synthMode = null; liveTarget = null; queue = []; channelQueue = []; pending.clear(); clearTimeout(waitTimer); waiting = null; fresh.clear(); connectionSnapshot = null; openedAfterConnect = false;
+  if (!portRank(out.name)) status(`Output is "${out.name}", not the X50 — pick it in ⚙`, true);
+  else status(`Looking for the X50 on "${out.name}"…`);
+  send(INQUIRY, 'Device Inquiry');
+}
+
+async function connect() {
+  if (!navigator.requestMIDIAccess) return status('No Web MIDI here — use Chrome or Edge', true);
+  try {
+    if (!midi) { midi = await navigator.requestMIDIAccess({ sysex: true }); midi.onstatechange = fillPorts; }
+    fillPorts();
+  } catch (err) { status('MIDI access refused — click ⚙ to retry', true); log(err.message); }
+}
+$('midiBtn').onclick = async () => { $('midiDlg').showModal(); if (!midi) await connect(); };
+for (const tab of document.querySelectorAll('.prefs [role="tab"]')) tab.onclick = () => {
+  for (const o of tab.parentNode.children) { o.setAttribute('aria-selected', o === tab); $(o.getAttribute('aria-controls')).hidden = o !== tab; }
+};
+$('in').onchange = $('out').onchange = (e) => { e.target.dataset.user = e.target.value; inquiredOut = null; fillPorts(); };
+$('find').onclick = () => {
+  if (waiting || selecting || paramBusy || queue.length || pending.size || channelQueue.length || transferLock)
+    return status('Wait for MIDI activity to finish before looking for the X50.', true);
+  send(INQUIRY, 'Device Inquiry');
+};
+// Up / Down in the list step to the previous / next sound shown (bank, search or category) and select it on the synth.
+$('list').onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], btns = Array.from($('list').querySelectorAll('button'));
+  if (!step || !btns.length) return;
+  e.preventDefault();
+  const from = btns.findIndex((b) => b.hasAttribute('aria-current'));
+  const to = Math.max(0, Math.min(btns.length - 1, from + step));
+  if (to !== from) btns[to].click();
+};
+$('q').oninput = $('cat').onchange = render;
+$('vBank').onclick = () => { byCat = false; render(); };
+$('vCat').onclick = () => { byCat = true; render(); };
+// A mode button also puts the X50 in that mode (4E), ahead of the page's own request unless a dump is in flight.
+const TARGET = { combi: MODES.combiPlay, prog: MODES.progPlay, multi: MODES.multi, global: MODES.global };
+const inMode = (m) => (m === 'combi' ? synthMode <= 1 : m === 'prog' ? synthMode === 2 || synthMode === 3 : synthMode === TARGET[m]);
+async function goMode(m) {
+  if (transferLock || transportPoisoned) return status('MIDI locked during or after transfer.', true);
+  liveTarget = null; pending.clear(); const my = ++selSeq, reservation = reserveSelection();
+  mode = m; selecting++;
+  if (m === 'combi' && bank() > 2) $('bank').value = current.combi ? current.combi.bank : 0; // the X50 has no Combi bank D
+  want(m, m === 'global' || m === 'multi' ? 0 : bank(), true); render();
+  try {
+    await reservation.previous; await idle(); await waitRest();
+    if (my === selSeq && !transportPoisoned && mode === m && output() && (synthMode === null || !inMode(m))) {
+      requestedMode = TARGET[m];
+      send(modeChange(channel(), TARGET[m]), 'Mode change to ' + MODE_NAMES[TARGET[m]]);
+      const reply = await ack(1000);
+      requestedMode = null;
+      if (reply === 0x23) synthMode = TARGET[m];
+      else {
+        synthMode = null; transportPoisoned = true; pending.clear(); channelQueue = [];
+        status('Mode change failed or timed out; reload and resynchronize.', true);
+      }
+    }
+  } finally { selecting--; restUntil = performance.now() + REST; reservation.release(); pump(); }
+}
+for (const [id, m] of [['mCombi', 'combi'], ['mProg', 'prog'], ['mMulti', 'multi'], ['mGlobal', 'global']]) $(id).onclick = () => goMode(m);
+// Switching bank loads it ahead of everything else and selects its first sound on the synth.
+$('bank').onchange = () => { want(mode, bank(), true); select(bank(), 0); };
+$('banks').replaceChildren(...Array.from(BANKS, (c, i) => {
+  const btn = document.createElement('button');
+  btn.value = i; btn.setAttribute('aria-label', 'Bank ' + c);
+  btn.innerHTML = `${c}<svg viewBox="0 0 44 20" aria-hidden="true"><ellipse class="key" cx="22" cy="10" rx="19" ry="7.5"/></svg>`;
+  btn.onclick = () => { $('bank').value = i; $('bank').onchange(); };
+  return btn;
+}));
+for (const m in lib) for (let b = 0; b < 4; b++) {
+  const s = localStorage.getItem('x50:' + m + b);
+  if (s) { const msg = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); lib[m][b] = { msg, items: items(msg), modified: localStorage.getItem('x50:modified:' + m + b) === '1' }; }
+}
+if (localStorage.getItem('x50:global')) globalMsg = Uint8Array.from(atob(localStorage.getItem('x50:global')), (c) => c.charCodeAt(0));
+$('readAll').onclick = () => {
+  if (!output()) return status('No MIDI output: cannot read the X50.', true);
+  fresh.delete('all0'); want('all', 0, true);
+};
+
+$('open').onchange = async (e) => {
+  try {
+    const files = Array.from(e.target.files), messages = [];
+    for (const f of files) messages.push(...readBackup(new Uint8Array(await f.arrayBuffer())));
+    writeBackup(messages); // validate the entire selection before changing the library
+    messages.forEach((msg) => ingest(msg));
+    if (synth) openedAfterConnect = true;
+    status(`Opened ${files.length} file(s).`);
+    $('backupInfo').textContent = `Opened ${files.length} file(s): ${messages.length} validated dump section(s).`;
+    log(`Opened ${files.length} file(s): ${messages.length} validated dump section(s).`);
+  } catch (err) {
+    $('backupInfo').textContent = 'Open failed; library unchanged: ' + err.message;
+    status('Open failed: ' + err.message, true); log('Open failed: ' + err.message);
+  }
+  finally { e.target.value = ''; }
+};
+$('save').onclick = () => {
+  const parts = Object.values(lib).flatMap((m) => Object.values(m).map((b) => b.msg));
+  if (globalMsg) parts.unshift(globalMsg);
+  if (!parts.length) { status('Nothing to save.', true); return log('Nothing to save.'); }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([writeBackup(parts)], { type: 'application/octet-stream' }));
+    a.download = 'x50-library.syx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const missing = [];
+    if (!globalMsg) missing.push('Global');
+    for (const [m, count, label] of [['combi', 3, 'Combi'], ['prog', 4, 'Program'], ['multi', 1, 'Multi'], ['drums', 1, 'Drum Kits'], ['arp', 1, 'Arpeggio Patterns']])
+      for (let b = 0; b < count; b++) if (!lib[m][b]) missing.push(label + (count > 1 ? ' ' + BANKS[b] : ''));
+    $('backupInfo').textContent = missing.length ? 'Partial backup; not loaded: ' + missing.join(', ') : 'Full X50 backup saved. Ext.Control is included only if loaded.';
+    status(missing.length ? 'Partial library saved; see Library settings.' : 'Full X50 backup saved.');
+  } catch (err) { $('backupInfo').textContent = 'Save failed: ' + err.message; status('Save failed: ' + err.message, true); log('Save failed: ' + err.message); }
+};
+
+function packedDump(header, raw) {
+  const packed = encode7(raw), message = new Uint8Array(header.length + packed.length + 1);
+  message.set(header); message.set(packed, header.length); message[message.length - 1] = 0xf7;
+  return message;
+}
+function allFromLibrary() {
+  const sections = [globalMsg, lib.drums[0]?.msg, lib.arp[0]?.msg,
+    ...[0, 1, 2].map((n) => lib.combi[n]?.msg),
+    ...[0, 1, 2, 3].map((n) => lib.prog[n]?.msg), lib.multi[0]?.msg];
+  if (sections.some((m) => !m)) throw new Error('All eleven sections must be loaded before Transmit All.');
+  writeBackup(sections);
+  const raw = new Uint8Array(838034); let offset = 0;
+  for (const msg of sections) { const data = decode7(msg.slice(msg[4] === 0x51 ? 6 : 8, -1)); raw.set(data, offset); offset += data.length; }
+  if (offset !== raw.length) throw new Error('Invalid All data size.');
+  return packedDump([0xf0, 0x42, 0x30 | channel(), 0x7a, 0x50, 0, 0], raw);
+}
+function confirmTargets(text) {
+  return new Promise((resolve) => {
+    const dialog = $('confirmWrite');
+    $('confirmTargets').textContent = text;
+    const finish = (answer) => { dialog.close(); resolve(answer); };
+    $('approveWrite').onclick = () => finish(true);
+    $('cancelWrite').onclick = () => finish(false);
+    dialog.oncancel = (e) => { e.preventDefault(); finish(false); };
+    dialog.showModal();
+  });
+}
+// ponytail: a started download is not proof the file was saved (Chrome can block repeated downloads); only a throw is caught.
+function download(parts, name) {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    log('Downloaded ' + name); return true;
+  } catch (err) { log(`Download of ${name} failed: ${err.message}`); return false; }
+}
+addEventListener('beforeunload', (e) => { if (snapshotPending) { e.preventDefault(); e.returnValue = ''; } });
+const bigWrite = (target) => target.kind === 'all' || target.num === undefined;
+const dumpKey = (m) => m[4] + ':' + (m[4] === 0x51 ? 0 : m[6] & 15);
+// Section dumps the X50 is known to hold: the All dump read at connection plus the writes verified since.
+let known = { from: null, map: null };
+function knownMemory() {
+  if (known.from !== connectionSnapshot) known = { from: connectionSnapshot, map: new Map(splitAll(connectionSnapshot).map((m) => [dumpKey(m), m])) };
+  return known.map;
+}
+function rememberWrite(target) {
+  const map = knownMemory(), msg = target.message;
+  if (target.kind === 'all') { for (const m of splitAll(msg)) map.set(dumpKey(m), m); return; }
+  if (target.num === undefined) { map.set(dumpKey(msg), msg.slice()); return; }
+  const old = map.get(dumpKey(msg)), raw = Uint8Array.from(decode7(old.slice(8, -1))), item = decode7(msg.slice(8, -1));
+  raw.set(item, target.num * item.length);
+  map.set(dumpKey(msg), packedDump(old.slice(0, 8), raw));
+}
+// What the write changes, compared with knownMemory(). Edits made on the synth's own panel since then are not seen.
+function changes(target) {
+  const key = dumpKey, was = knownMemory();
+  const KIND = { 0x51: 'Global', 0x52: 'Drum Kit', 0x69: 'Arpeggio Pattern', 0x4d: 'Combi', 0x4c: 'Program', 0x48: 'Multi' };
+  const slot = (m, i) => `${KIND[m[4]]} ${[0x4c, 0x4d].includes(m[4]) ? BANKS[m[6] & 15] : ''}${pad3(i)}`;
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  if (target.num !== undefined) {
+    const old = items(was.get(key(target.message)))[target.num], now = items(target.message)[0];
+    const lines = [`${slot(target.message, target.num)}`, `Now on the X50 (as last read or sent here): ${old.name}`, `Will be written: ${now.name}`];
+    if (same(old.data, now.data)) lines.push('No byte differs from what the X50 is known to hold.');
+    else if (target.kind === 'prog') lines.push('Warning: Combis that use this Program are not remapped.');
+    return lines.join('\n');
+  }
+  const diff = [];
+  for (const m of target.kind === 'all' ? splitAll(target.message) : [target.message]) {
+    const old = was.get(key(m));
+    if (m[4] === 0x51) { if (!same(decode7(m.slice(6, -1)), decode7(old.slice(6, -1)))) diff.push({ func: 0x51, text: 'Global settings' }); continue; }
+    const a = items(old), b = items(m);
+    b.forEach((it, i) => { if (!same(it.data, a[i].data)) diff.push({ func: m[4], text: `${slot(m, i)}: ${a[i].name} → ${it.name}` }); });
+  }
+  const LIMIT = 20, lines = [`${diff.length} slot(s) differ from what the X50 is known to hold${diff.length ? ':' : '.'}`];
+  lines.push(...diff.slice(0, LIMIT).map((d) => d.text));
+  if (diff.length > LIMIT) lines.push(`and ${diff.length - LIMIT} more`);
+  if (diff.some((d) => d.func === 0x4c)) lines.push('Warning: Program slots change; Combis that use those Programs are not remapped.');
+  return lines.join('\n');
+}
+const libraryNote = () => (openedAfterConnect ? '\nThe library is not only what was read from this X50: a .syx file was opened after connecting.' : '');
+async function runTransfer(target, description) {
+  let ownsLock = false;
+  try {
+    if (bigWrite(target) && !$('bigWrites').checked) throw new Error('Bank and All writes are off. Allow them in Library preferences only after the single-slot hardware test has passed.');
+    if (transportPoisoned) throw new Error('Transport locked after failure; reload and resynchronize first.');
+    if (transferLock || waiting || queue.length || channelQueue.length || selecting || paramBusy || pending.size || ackWait)
+      throw new Error('Wait for synchronization and MIDI activity to finish.');
+    const out = output(), input = midi && midi.inputs.get($('in').value), ch = channel(), snapshot = connectionSnapshot;
+    if (!out || !input || !synth || synth.channel !== ch) throw new Error('A synchronized X50 input and output are required.');
+    if (!connectionSnapshot || !['combi0', 'combi1', 'combi2', 'prog0', 'prog1', 'prog2', 'prog3', 'multi0', 'global0', 'drums0', 'arp0'].every((key) => fresh.has(key)))
+      throw new Error('The connection snapshot and all initial reads must complete before a transfer.');
+    X50Transfer.validate(target, ch);
+    if (!await confirmTargets(description + '\n\n' + changes(target))) { $('transferStatus').textContent = 'Cancelled; nothing was sent.'; return; }
+    if (output() !== out || midi.inputs.get(input.id) !== input || channel() !== ch || !synth || synth.channel !== ch ||
+        connectionSnapshot !== snapshot || waiting || queue.length || channelQueue.length || selecting || paramBusy || pending.size || ackWait || transportPoisoned ||
+        (bigWrite(target) && !$('bigWrites').checked))
+      throw new Error('MIDI state changed during confirmation; nothing was sent.');
+    // The way back: the full connection read goes to disk before the first write of this connection, or nothing is sent.
+    if (savedConnection !== connectionSnapshot) {
+      if (!download([connectionSnapshot], 'x50-connection-snapshot.syx')) throw new Error('Could not download the connection snapshot; nothing was sent.');
+      savedConnection = connectionSnapshot;
+    }
+    transferLock = ownsLock = true;
+    document.getElementById('app').inert = true; $('midiDlg').inert = true;
+    $('transferStatus').textContent = 'Transfer in progress; do not use the synth.';
+    const delay = Math.max(0, restUntil - performance.now());
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (transportPoisoned || output() !== out || midi.inputs.get(input.id) !== input || channel() !== ch) throw new Error('MIDI connection changed.');
+    transferEngine = X50Transfer.create({ channel: ch, timeoutMs: target.kind === 'all' ? TRANSFER_TIMEOUT.all : TRANSFER_TIMEOUT.one, send(message) {
+      if (output() !== out || midi.inputs.get(input.id) !== input || channel() !== ch) throw new Error('MIDI connection changed.');
+      transferJob = () => { if (!send(message, 'Transfer')) throw new Error('MIDI output unavailable.'); };
+      pump();
+      if (transferJob) { transferJob = null; throw new Error('Transfer queue is not available.'); }
+    } });
+    const result = await transferEngine.run([target], { confirmWrite: true });
+    transferSnapshots = result.targets.filter((t) => t.snapshot).map((t) => t.snapshot);
+    snapshotPending = transferSnapshots.length > 0 && !download(transferSnapshots, 'x50-before-transfer.syx');
+    $('saveTransferSnapshot').disabled = !transferSnapshots.length;
+    const detail = result.targets.map((t) => `${t.name}: ${t.state}`).join('; ');
+    if (!result.ok) {
+      transportPoisoned = true;
+      throw new Error(`${result.error}. ${detail}. Save the pre-write snapshot, reload, and inspect memory before recovery.`);
+    }
+    rememberWrite(target);
+    $('transferStatus').textContent = `Verified: ${detail}. Save the pre-write snapshot if needed.`;
+    status('Transfer verified against read-back.');
+  } catch (err) {
+    if (ownsLock) transportPoisoned = true;
+    $('transferStatus').textContent = 'Transfer refused or stopped: ' + err.message;
+    status('Transfer refused or stopped: ' + err.message, true); log('Transfer: ' + err.message);
+  } finally {
+    if (ownsLock) {
+      transferEngine = null; transferJob = null; transferLock = false;
+      document.getElementById('app').inert = false; $('midiDlg').inert = false;
+      restUntil = performance.now() + REST; pump();
+    }
+  }
+}
+function selectedTarget(single) {
+  if (!['prog', 'combi'].includes(mode)) throw new Error('Select a Program or Combi.');
+  const cur = current[mode], entry = cur && lib[mode][cur.bank];
+  if (!entry || !cur) throw new Error('Select a loaded sound.');
+  const target = { kind: mode, bank: cur.bank };
+  if (single) {
+    target.num = cur.num;
+    target.message = packedDump([0xf0, 0x42, 0x30 | channel(), 0x7a, mode === 'prog' ? 0x4c : 0x4d, 0, 0x20 | cur.bank, cur.num], entry.items[cur.num].data);
+  } else {
+    target.message = Uint8Array.from(entry.msg); target.message[2] = 0x30 | channel();
+  }
+  return target;
+}
+function beginTransfer(makeTarget, description) {
+  try { const target = makeTarget(); runTransfer(target, description(target)); }
+  catch (err) { $('transferStatus').textContent = 'Transfer refused: ' + err.message; status('Transfer refused: ' + err.message, true); }
+}
+const allDescription = 'Overwrites Global, all Drum Kits and Arpeggio Patterns, Combi banks A–C, Program banks A–D and all Multis. Ext.Control is not included.';
+$('sendSound').onclick = () => beginTransfer(() => selectedTarget(true), (t) => `Overwrites ${t.kind === 'prog' ? 'Program' : 'Combi'} ${BANKS[t.bank]}${pad3(t.num)}.` + libraryNote());
+$('sendBank').onclick = () => beginTransfer(() => selectedTarget(false), (t) => `Overwrites all 128 sounds in ${t.kind === 'prog' ? 'Program' : 'Combi'} bank ${BANKS[t.bank]}.` + libraryNote());
+$('restoreSnapshot').onclick = () => beginTransfer(() => {
+  if (!connectionSnapshot) throw new Error('The connection All snapshot has not been received.');
+  return { kind: 'all', message: connectionSnapshot.slice() };
+}, () => 'Restore the byte-identical connection snapshot. ' + allDescription);
+$('transmitAll').onclick = () => beginTransfer(() => ({ kind: 'all', message: allFromLibrary() }), () => allDescription + libraryNote());
+$('saveTransferSnapshot').onclick = () => { if (transferSnapshots.length && download(transferSnapshots, 'x50-before-transfer.syx')) snapshotPending = false; };
+// Bank and All writes stay off on every page load; nothing remembers the choice.
+$('bigWrites').checked = false;
+$('bigWrites').onchange = () => {
+  $('bigWriteControls').hidden = !$('bigWrites').checked;
+  for (const id of ['sendBank', 'restoreSnapshot', 'transmitAll']) $(id).disabled = !$('bigWrites').checked;
+};
+try { log(selfTest()); } catch (err) { log('SELF-CHECK FAILED: ' + err.message); }
+render();
+connect(); // asks for MIDI access on load, picks the X50 and asks it for its mode
+</script>
+</body>
+</html>

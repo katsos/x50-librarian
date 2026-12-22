@@ -1,0 +1,7 @@
+# Korg's own material and factory sounds stay local: the editor DLL, the Ghidra project, decompiled code, documents, dumps.
+in/
+proj/
+korg-docs/
+out/
+*.syx
+.claude/worktrees/

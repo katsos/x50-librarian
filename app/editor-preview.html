@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X50 parameter editor preview</title>
+<style>
+  :root { color-scheme: dark; font: 15px system-ui, sans-serif; background: #101725; color: #e7eefb; }
+  body { max-width: 1400px; margin: auto; padding: 28px 36px; }
+  h1 { margin: 0 0 5px; font-size: 27px; } p { color: #aabbd2; }
+  .notice { color: #f6cc78; } .controls, .editor-toolbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  label { display: flex; align-items: center; gap: 8px; }
+  button, select, input { font: inherit; color: #e7eefb; background: #26354d; border: 1px solid #536781; border-radius: 5px; padding: 7px; }
+  button { cursor: pointer; } button[aria-selected="true"] { background: #377c9b; border-color: #7dd7ed; }
+  input:disabled, select:disabled { opacity: .8; }
+  input[type="checkbox"] { width: 18px; height: 18px; }
+  .editor-toolbar { margin: 18px 0 10px; }
+  .editor-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+  .editor-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+  .editor-panel label { justify-content: space-between; background: #1c293c; border-radius: 6px; padding: 9px 12px; }
+  .editor-panel input:not([type="checkbox"]), .editor-panel select { width: 125px; box-sizing: border-box; }
+  #log { background: #0a1019; border: 1px solid #394d66; border-radius: 6px; padding: 12px; min-height: 36px; white-space: pre-wrap; }
+  #error { color: #ff9a9a; }
+</style>
+</head>
+<body>
+<h1>X50 parameter pages</h1>
+<p>Standalone preview with made-up data. No MIDI access or synth writes.</p>
+<div class="controls">
+  <label>Mode <select id="kind"><option value="prog">Program</option><option value="combi">Combi</option><option value="multi">Multi</option></select></label>
+  <label>Item <select id="item"></select></label>
+  <label><input id="live" type="checkbox"> Live preview (fake send only)</label>
+</div>
+<p class="notice">Live editing beyond mixer volume and pan has not been tried on hardware.</p>
+<p id="error" role="alert"></p>
+<div id="editor"></div>
+<h2>Fake message log</h2>
+<div id="log" aria-live="polite">No messages sent.</div>
+<script src="codec.js"></script>
+<script src="params-program.js"></script>
+<script src="params-combi.js"></script>
+<script src="params-multi.js"></script>
+<script src="editor.js"></script>
+<script src="sample.js"></script>
+<script>
+'use strict';
+const kind = document.querySelector('#kind'), item = document.querySelector('#item'), live = document.querySelector('#live');
+const editor = document.querySelector('#editor'), log = document.querySelector('#log'), error = document.querySelector('#error');
+const params = new URLSearchParams(location.search);
+let banks;
+function render() {
+  const data = banks[kind.value][Number(item.value)].data;
+  renderEditor(editor, { kind: kind.value, data, live: live.checked, onChange: ({ message }) => {
+    const line = message.map((n) => n.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    log.textContent = (log.textContent === 'No messages sent.' ? '' : log.textContent + '\n') + 'FAKE  ' + line;
+  } });
+}
+function chooseItems() {
+  item.replaceChildren(...banks[kind.value].map((entry, i) => {
+    const o = document.createElement('option'); o.value = i; o.textContent = String(i).padStart(3, '0') + '  ' + entry.name; return o;
+  }));
+  render();
+}
+kind.onchange = chooseItems; item.onchange = render; live.onchange = render;
+try {
+  banks = Object.fromEntries(['prog', 'combi', 'multi'].map((k) =>
+    [k, [0, 1, 2].map((i) => sampleItem(k, `Sample ${{ prog: 'Program', combi: 'Combi', multi: 'Multi' }[k]} ${i}`))]));
+  if (['prog', 'combi', 'multi'].includes(params.get('kind'))) kind.value = params.get('kind');
+  live.checked = params.get('live') === '1'; chooseItems();
+  if (params.has('page')) {
+    const tab = Array.from(editor.querySelectorAll('[role=tab]')).find((b) => b.textContent === params.get('page'));
+    if (tab) tab.click();
+  }
+  // Explicit preview-only demonstration for reproducible screenshots; no MIDI API is used.
+  if (params.get('demo') === '1' && live.checked) {
+    const input = Array.from(editor.querySelectorAll('label')).find((l) => l.firstChild.textContent === 'Volume')?.querySelector('input');
+    if (input && !input.disabled) { input.value = 90; input.dispatchEvent(new Event('change')); }
+  }
+} catch (e) { error.textContent = e.message; }
+</script>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X50 SysEx Map</title>
+<meta name="claude:search" content="Reference page for the Korg X50 synthesizer's MIDI System Exclusive protocol: message layout, function codes, dump headers, data packing, parameter changes, error replies, timing measured on the real instrument and the original editor's commands. The reader looks up a code in a searchable table or builds a request message. Dark technical documentation with tables and monospaced byte strings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: service-manual reference. Fixed section rail on the left, one scrolling column of
+   short sections, monospace byte strips as the recurring visual. */
+:root {
+  --paper: #f6f5f2; --panel: #ffffff; --ink: #1d2126; --dim: #5f6770; --line: #d9d6cf;
+  --accent: #0b6e69; --accent-soft: #dcefed;
+  --hw: #1f7a3d; --hw-bg: #dff1e4; --code: #8a5a00; --code-bg: #f6ead0; --guess: #a23a2e; --guess-bg: #f7dfdb; --doc: #2f4fb0; --doc-bg: #dfe6fa;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15181b; --panel: #1d2125; --ink: #e6e4df; --dim: #9aa1a8; --line: #33393f;
+    --accent: #5cc7bf; --accent-soft: #17393a;
+    --hw: #7fd39a; --hw-bg: #183423; --code: #e3b962; --code-bg: #3a2d10; --guess: #f09a8c; --guess-bg: #40201b; --doc: #9db4f5; --doc-bg: #1d2a4d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #15181b; --panel: #1d2125; --ink: #e6e4df; --dim: #9aa1a8; --line: #33393f;
+  --accent: #5cc7bf; --accent-soft: #17393a;
+  --hw: #7fd39a; --hw-bg: #183423; --code: #e3b962; --code-bg: #3a2d10; --guess: #f09a8c; --guess-bg: #40201b; --doc: #9db4f5; --doc-bg: #1d2a4d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--body); }
+.wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 2rem; max-width: 1120px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+nav { position: sticky; top: 1rem; align-self: start; display: grid; gap: .15rem; font-size: 14px; }
+nav b { font: 600 20px/1.1 var(--display); letter-spacing: .02em; margin-bottom: .6rem; }
+nav a { color: var(--dim); text-decoration: none; padding: .25rem .5rem; border-left: 2px solid var(--line); }
+nav a:hover, nav a:focus-visible { color: var(--ink); border-color: var(--accent); outline: none; background: var(--accent-soft); }
+main { display: grid; gap: 2.2rem; min-width: 0; }
+section { display: grid; gap: .8rem; min-width: 0; }
+h1 { font: 600 34px/1.1 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); margin: 0; padding-bottom: .3rem; border-bottom: 2px solid var(--ink); text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--body); margin: .4rem 0 0; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--dim); }
+code, .mono { font-family: var(--mono); font-size: 13px; }
+.chip { display: inline-block; font: 600 11px/1 var(--mono); padding: .25rem .4rem; border-radius: 3px; white-space: nowrap; }
+.hw { color: var(--hw); background: var(--hw-bg); } .code { color: var(--code); background: var(--code-bg); } .guess { color: var(--guess); background: var(--guess-bg); } .doc { color: var(--doc); background: var(--doc-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: 13px; color: var(--dim); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px/1.2 var(--body); text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+tr:last-child td { border-bottom: 0; }
+td.c { font: 600 14px var(--mono); color: var(--accent); white-space: nowrap; }
+.bytes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.byte { display: grid; justify-items: center; gap: .15rem; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .35rem .5rem; min-width: 3.2rem; }
+.byte b { font: 600 15px var(--mono); }
+.byte span { font-size: 11px; color: var(--dim); text-align: center; }
+.byte.k b { color: var(--accent); }
+.flow { display: grid; gap: .5rem; }
+.step { display: grid; grid-template-columns: 5.5rem 1fr; gap: .8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .6rem .8rem; }
+.step .who { font: 600 12px/1.3 var(--mono); color: var(--accent); }
+.step code { display: block; overflow-wrap: anywhere; margin-top: .2rem; }
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+input, select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .4rem .6rem; }
+input[type=search] { flex: 1 1 14rem; }
+button { cursor: pointer; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.builder { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .8rem; display: grid; gap: .8rem; }
+.builder label { display: grid; gap: .2rem; font-size: 12px; color: var(--dim); }
+#hexOut { font: 600 16px var(--mono); overflow-wrap: anywhere; }
+ul { margin: 0; padding-left: 1.2rem; max-width: 68ch; }
+@media (max-width: 760px) {
+  .wrap { grid-template-columns: 1fr; gap: 1rem; }
+  nav { position: static; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  nav b { grid-column: 1 / -1; }
+  .step { grid-template-columns: 1fr; gap: .2rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Sections">
+  <b>X50 SysEx Map</b>
+  <a href="#talk">How it talks</a>
+  <a href="#timing">Timing and flow</a>
+  <a href="#anatomy">Message anatomy</a>
+  <a href="#codes">Find a code</a>
+  <a href="#builder">Build a request</a>
+  <a href="#headers">Dump headers</a>
+  <a href="#packing">Data packing</a>
+  <a href="#sizes">Sizes</a>
+  <a href="#program">Program data</a>
+  <a href="#combi">Combi data</a>
+  <a href="#others">Multi, Drum, Arp, Ext, Global</a>
+  <a href="#all">All-data layout</a>
+  <a href="#mode">Mode data</a>
+  <a href="#params">Parameter change</a>
+  <a href="#errors">Errors</a>
+  <a href="#editor">The original editor</a>
+  <a href="#unknown">Still unknown</a>
+</nav>
+
+<main>
+<section>
+  <h1>Korg X50 SysEx Map</h1>
+  <p class="lead">How a computer talks to the X50, and every code recovered so far from the original editor, from a real X50 over USB (a full backup and the librarian sessions of 2026-12-08), and from Korg's own MIDI Implementation for the X50/microX. The full parameter tables live in <code>app\params-*.js</code>.</p>
+  <div class="legend">
+    <span><span class="chip doc">DOC</span> stated by Korg's MIDI Implementation</span>
+    <span><span class="chip hw">HW</span> confirmed on the real X50</span>
+    <span><span class="chip code">CODE</span> read from the editor's code, not yet tried</span>
+    <span><span class="chip guess">GUESS</span> inferred from one sample or Korg convention</span>
+  </div>
+</section>
+
+<section id="talk">
+  <h2>How it talks</h2>
+  <p>The computer asks, the X50 answers. Each request is a short message; each answer is either a data dump or a one-byte status. A typical session:</p>
+  <div class="flow">
+    <div class="step"><span class="who">PC → X50</span><div>Are you there? (Device Inquiry) <span class="chip hw">HW</span><code>F0 7E 7F 06 01 F7</code></div></div>
+    <div class="step"><span class="who">X50 → PC</span><div>Yes, Korg model 7A on global channel g. Byte 8 is 01 for X50, 09 for microX.<code>F0 7E 0g 06 02 42 7A 00 01 00 01 00 05 0F F7</code></div></div>
+    <div class="step"><span class="who">PC → X50</span><div>Which mode are you in? <span class="chip hw">HW</span><code>F0 42 30 7A 12 F7</code></div></div>
+    <div class="step"><span class="who">X50 → PC</span><div>Mode data, 27 bytes, code 42.<code>F0 42 30 7A 42 00 06 57 1F … F7</code></div></div>
+    <div class="step"><span class="who">PC → X50</span><div>Send me Program bank A. <span class="chip hw">HW</span><code>F0 42 30 7A 1C 10 00 00 F7</code></div></div>
+    <div class="step"><span class="who">X50 → PC</span><div>Program dump, code 4C, 64,960 bytes holding 128 programs.<code>F0 42 30 7A 4C 00 10 00 &lt;packed data&gt; F7</code></div></div>
+    <div class="step"><span class="who">PC → X50</span><div>Here is a bank back (same dump message). <span class="chip doc">DOC</span></div></div>
+    <div class="step"><span class="who">X50 → PC</span><div>Status: 23 load completed, or 24 load error, or 26 format error. <span class="chip doc">DOC</span></div></div>
+    <div class="step"><span class="who">PC → X50</span><div>Store the edit buffer as Program B005 (write request 11). <span class="chip doc">DOC</span><code>F0 42 30 7A 11 01 05 F7</code></div></div>
+    <div class="step"><span class="who">X50 → PC</span><div>21 write completed, or 22 write error with a reason byte. <span class="chip doc">DOC</span></div></div>
+  </div>
+  <p>Plain MIDI also works: Program Change <code>C0 03</code> in Combi mode moved the X50 from Combi A000 to A003. <span class="chip hw">HW</span> The synth sends nothing back for it.</p>
+  <p>Bank Select before it: <code>CC0</code> = <code>00</code> when Global's Bank Map is KORG, <code>3F</code> when it is GM(2); <code>CC32</code> = bank 0–4 (A–E). Under GM(2), <code>CC0 = 00</code> means the GM bank G instead. GM programs are <code>79 00</code>, GM drums <code>78 00</code>. <span class="chip doc">DOC</span> The X50 used here is set to GM(2), and <code>CC0 = 3F</code>, <code>CC32</code> = bank, then Program Change selects the right sound from Chrome. <span class="chip hw">HW</span> Program Change and Bank Select are only obeyed when Enable Program / Bank / Combination Change are on in Global. <span class="chip doc">DOC</span></p>
+  <p>A Multi is picked with Song Select <code>F3 nn</code>, which the X50 takes in Multi mode only, so the mode change <code>4E 04</code> goes first. <span class="chip doc">DOC</span> Not yet confirmed on hardware.</p>
+  <p>On Windows only one program can hold the X50's MIDI port at a time. A second one fails with "port in use". In a browser only desktop Chrome offers Web MIDI with SysEx. macOS has not been tried.</p>
+</section>
+
+<section id="timing">
+  <h2>Timing and flow control</h2>
+  <p>Measured on the X50 over USB from Chrome. <span class="chip hw">HW</span> The link carries about 64 kB per second.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>What</th><th>Bytes on the wire</th><th>Time from request to complete answer</th></tr></thead>
+    <tbody>
+      <tr><td>Program bank (1C → 4C)</td><td>64,960</td><td>1.02 s (30 samples)</td></tr>
+      <tr><td>Combi bank (1D → 4D)</td><td>79,589</td><td>1.24 s (18 samples)</td></tr>
+      <tr><td>All Multis (18 → 48)</td><td>178,478</td><td>2.75 s (1 sample)</td></tr>
+      <tr><td>Global (0E → 51)</td><td>979</td><td>38 ms (1 sample)</td></tr>
+      <tr><td>All data (0F → 50)</td><td>957,762</td><td>about 15 s, estimated, not timed</td></tr>
+      <tr><td>Parameter change (41 → 23)</td><td>13</td><td>2 ms on average, 18 ms at most (540 samples)</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Leave a gap after a dump.</b> A request sent the instant the previous dump ended got no answer. With 300 ms between them every request is answered; a shorter gap was not tried.</li>
+    <li><b>One parameter change at a time.</b> A burst of 41 messages is partly dropped. Send one, wait for 23 or 24 (or 150 ms), and keep only the newest value per parameter while waiting.</li>
+    <li>Whether a Program Change disturbs a dump in flight is not established; the librarian lets the dump finish first.</li>
+  </ul>
+</section>
+
+<section id="anatomy">
+  <h2>Message anatomy</h2>
+  <p>Every X50 message has the same five-byte opening.</p>
+  <div class="bytes">
+    <div class="byte"><b>F0</b><span>start</span></div>
+    <div class="byte"><b>42</b><span>Korg</span></div>
+    <div class="byte"><b>3g</b><span>g = global channel 0–F</span></div>
+    <div class="byte"><b>7A</b><span>X50 / microX</span></div>
+    <div class="byte k"><b>func</b><span>what this message is</span></div>
+    <div class="byte"><b>…</b><span>parameters or data</span></div>
+    <div class="byte"><b>F7</b><span>end</span></div>
+  </div>
+</section>
+
+<section id="codes">
+  <h2>Find a code</h2>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search: 4C, combi, write, error…" aria-label="Search codes">
+    <button type="button" data-f="" aria-pressed="true">All</button>
+    <button type="button" data-f="request" aria-pressed="false">Requests</button>
+    <button type="button" data-f="data" aria-pressed="false">Data</button>
+    <button type="button" data-f="status" aria-pressed="false">Status</button>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Code</th><th>Kind</th><th>Meaning</th><th>Goes with</th><th>Proof</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <p id="none" class="lead" hidden>No code matches that search.</p>
+</section>
+
+<section id="builder">
+  <h2>Build a request</h2>
+  <p>Pick what to ask for, or a mode change or write request, and read the exact bytes to send.</p>
+  <div class="builder">
+    <div class="tools">
+      <label>Ask for <select id="bWhat"></select></label>
+      <label>Global channel <select id="bCh"></select></label>
+      <label id="lScope">Scope <select id="bScope"><option value="1">One bank</option><option value="2">One item</option><option value="0">Everything</option></select></label>
+      <label id="lBank">Bank <select id="bBank"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>
+      <label id="lNum">Number <input type="number" id="bNum" min="0" max="250" value="0" style="width:5rem"></label>
+      <label id="lMode">Mode <select id="bMode"></select></label>
+    </div>
+    <div id="hexOut"></div>
+    <div class="bytes" id="bBytes"></div>
+    <div class="tools"><button type="button" id="copy">Copy bytes</button><span id="bNote" class="lead"></span></div>
+  </div>
+</section>
+
+<section id="headers">
+  <h2>Dump headers</h2>
+  <p>Packed data starts right after the header and runs to the closing F7.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Dump</th><th>Header</th><th>Length</th></tr></thead>
+    <tbody>
+      <tr><td>Current Program / Combi</td><td class="mono">F0 42 3g 7A func 00</td><td>6 bytes</td></tr>
+      <tr><td>Program / Combi bank or single</td><td class="mono">F0 42 3g 7A func 00 (kind&lt;&lt;4 | bank) num</td><td>8 bytes</td></tr>
+      <tr><td>Global (51)</td><td class="mono">F0 42 3g 7A 51 00</td><td>6 bytes <span class="chip hw">HW</span></td></tr>
+      <tr><td>Multi (48), Drum Kit (52), Arpeggio (69), Ext. Control (6E), all items</td><td class="mono">F0 42 3g 7A func 00 00 00</td><td>8 bytes <span class="chip hw">HW</span></td></tr>
+      <tr><td>All data (50)</td><td class="mono">F0 42 3g 7A 50 00 00</td><td>7 bytes <span class="chip hw">HW</span></td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>kind</b>: 0 = everything, 1 = one bank, 2 = one item.</li>
+    <li><b>bank</b>: 0 = A, 1 = B, 2 = C, 3 = D. Bank dumps come back with byte 6 = 10, 11, 12, 13 for A to D. <span class="chip hw">HW</span></li>
+    <li>The X50 has <b>Combi banks A to C only</b>. Asking for Combi bank D returns <code>F0 42 30 7A 24 01 F7</code>, load error "destination does not exist". <span class="chip hw">HW</span></li>
+    <li>Header lengths were found by which offset decodes to clean names; they agree with the lengths the editor uses (7 All, 6 Global, 8 Multi, Drum, Arp, Ext). <span class="chip code">CODE</span> What bytes 5 to 7 hold in a single-item Multi, Drum, Arp or Ext dump is unknown.</li>
+    <li>Byte 5 is 00 from an X50; the editor writes 01 there for microX. <span class="chip code">CODE</span></li>
+  </ul>
+</section>
+
+<section id="packing">
+  <h2>Data packing</h2>
+  <p>MIDI data bytes cannot use their top bit, so every 7 real bytes travel as 8. The first byte of each group collects the seven top bits; the seven bytes follow with their top bit cleared. <span class="chip hw">HW</span></p>
+  <div class="bytes">
+    <div class="byte k"><b>tops</b><span>bit 0 = byte 1's top bit … bit 6 = byte 7's</span></div>
+    <div class="byte"><b>b1</b><span>low 7 bits</span></div><div class="byte"><b>b2</b><span></span></div><div class="byte"><b>b3</b><span></span></div>
+    <div class="byte"><b>b4</b><span></span></div><div class="byte"><b>b5</b><span></span></div><div class="byte"><b>b6</b><span></span></div><div class="byte"><b>b7</b><span></span></div>
+  </div>
+  <p>Example: real bytes <code>53 FF 00</code> are sent as <code>02 53 7F 00</code>. A final short group simply has fewer bytes.</p>
+</section>
+
+<section id="sizes">
+  <h2>Sizes</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Item</th><th>Real bytes</th><th>Message bytes</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td>One Program</td><td>444</td><td>515 (current Program)</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>Program bank, 128 programs</td><td>56,832</td><td>64,960</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>One Combi</td><td>544</td><td>629 (current Combi)</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>Combi bank, 128 Combis</td><td>69,632</td><td>79,589</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>One Multi</td><td>1,220</td><td>1,402 (current Multi), 1,404 (single) <span class="chip code">CODE</span></td><td><span class="chip hw">HW</span> real bytes</td></tr>
+      <tr><td>All Multis, 128</td><td>156,160</td><td>178,478</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>One Drum Kit</td><td>4,112</td><td>4,709 (single) <span class="chip code">CODE</span></td><td><span class="chip hw">HW</span> real bytes</td></tr>
+      <tr><td>All Drum Kits, 40</td><td>164,480</td><td>187,987</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>One Arpeggio Pattern</td><td>320</td><td>375 (single) <span class="chip code">CODE</span></td><td><span class="chip hw">HW</span> real bytes</td></tr>
+      <tr><td>All Arpeggio Patterns, 251</td><td>80,320</td><td>91,804</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>One Ext. Control</td><td>40</td><td>55 (single) <span class="chip code">CODE</span></td><td><span class="chip hw">HW</span> real bytes</td></tr>
+      <tr><td>All Ext. Controls, 64</td><td>2,560</td><td>2,935</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>Global</td><td>850</td><td>979</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td>All data</td><td>838,034</td><td>957,762</td><td><span class="chip hw">HW</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="program">
+  <h2>Program data, 444 bytes</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Offset</th><th>Length</th><th>Field</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td class="c">0</td><td>16</td><td>Name, ASCII, padded with spaces</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">16–443</td><td>428</td><td>Not mapped yet</td><td></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="combi">
+  <h2>Combi data, 544 bytes</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Offset</th><th>Length</th><th>Field</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td class="c">0</td><td>16</td><td>Name, ASCII, padded with spaces</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">96</td><td>1</td><td>Tempo, possibly (held 98 where the old editor showed 098)</td><td><span class="chip guess">GUESS</span></td></tr>
+      <tr><td class="c">128</td><td>8 × 28</td><td>Timbres 1 to 8, one 28-byte record each</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">352–543</td><td>192</td><td>Repeating 4-byte pattern, not mapped</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Timbre record, 28 bytes. Timbre n starts at 128 + (n − 1) × 28.</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Offset</th><th>Field</th><th>Values</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td class="c">+0</td><td>Program number</td><td>0–127</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">+1</td><td>Program bank</td><td>0 = A, 1 = B, 2 = C</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">+2</td><td>Unknown</td><td>seen 10, 01, 02, 30</td><td></td></tr>
+      <tr><td class="c">+5</td><td>Volume</td><td>0–127</td><td><span class="chip hw">HW</span></td></tr>
+      <tr><td class="c">+11</td><td>Pan</td><td>0 = RND, 64 = C064, below 64 left, above right</td><td><span class="chip hw">HW</span> for 64, rest <span class="chip guess">GUESS</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Checked against the old editor's screen for Combi A000 StereophonicKeys. Its first timbre, raw:</p>
+  <div class="scroll"><code>01 00 10 00 00 7F E7 00 00 00 00 40 00 00 5B 68 02 FF F0 00 FF 7F 00 00 7F 01 00 00</code></div>
+</section>
+
+<section id="others">
+  <h2>Multi, Drum Kit, Arpeggio, Ext. Control, Global</h2>
+  <p>Each of these dumps is a plain run of fixed-size items with no gaps. Every item starts with its name: 16 ASCII bytes padded with spaces. <span class="chip hw">HW</span> Their parameter layouts are in Korg's tables <span class="chip doc">DOC</span> and encoded in <code>app\params-*.js</code>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Dump</th><th>Items</th><th>Item size</th><th>First names read from the X50</th></tr></thead>
+    <tbody>
+      <tr><td>Multi (48)</td><td>128</td><td>1,220</td><td>Pop/Ballade, Rock/Metal Rock, R &amp; B, Jazz … InitialMulti127</td></tr>
+      <tr><td>Drum Kit (52)</td><td>40</td><td>4,112</td><td>Standard Kit 1, Standard Kit 2, Standard Kit 3, Processed Kit … Drumkit39</td></tr>
+      <tr><td>Arpeggio Pattern (69)</td><td>251</td><td>320</td><td>Syn-StepSawDown, Syn-Dittos, Syn-Route+UpDown … Dr-Arabic Perc 4</td></tr>
+      <tr><td>Ext. Control (6E)</td><td>64</td><td>40</td><td>Ext.Control00 … Ext.Control63</td></tr>
+    </tbody>
+  </table></div>
+  <p>Multi: bytes 960 to 1215 of every Multi hold 16 strings of 16 ASCII bytes that read as track names ("Drums", "Bass" … "TRACK 16"). <span class="chip hw">HW</span> That string n is track n's name is a <span class="chip guess">GUESS</span>.</p>
+  <p>Multi tracks: 16 records of 28 bytes from offset 128, the same record as a Combi timbre (program +0, bank +1, volume +5, pan +11). Checked against Korg's table over all 128 Multis of the backup. <span class="chip doc">DOC</span> The bank byte runs 0–6: A, B, C, D, E, G, g(d); the two GM banks count programs 001–128. <span class="chip doc">DOC</span></p>
+  <p>Category: a Program's is byte 110 (0–15), a Combi's is byte 118 bits 0–3; the names are the two string tables in Global below. <span class="chip doc">DOC</span> In the backup every value 0–15 occurs and the names fit the sounds.</p>
+  <h3>Global, 850 bytes, no name of its own</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Offset</th><th>Content</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td class="c">0–327</td><td>Bytes 2–6 are 03 02 3A 00 07, all other bytes zero on this X50; not mapped</td><td></td></tr>
+      <tr><td class="c">328–583</td><td>16 strings × 16 bytes: Keyboard, Organ, Bell/Mallet, Strings, Vocal/Airy, Brass, Woodwind/Reed, Guitar/Plucked, Bass, SlowSynth, FastSynth, LeadSynth, MotionSynth, SE, Hit/Arpg, Drums</td><td><span class="chip hw">HW</span> strings; Program category names <span class="chip doc">DOC</span></td></tr>
+      <tr><td class="c">584–839</td><td>16 strings × 16 bytes: Keyboard, Organ, Bell/Mallet/Perc, Strings, BrassReed, Orchestral, World, Guitar/Plucked, Pads, Motion Synth, Synth, LeadSplits, BassSplits, Complex &amp; SE, User, Ds/Hits</td><td><span class="chip hw">HW</span> strings; Combi category names <span class="chip doc">DOC</span></td></tr>
+      <tr><td class="c">840–849</td><td><code>7F 00 00 00 0C 7F 7F 00 00 0C</code>, not mapped</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p>The global MIDI channel, Local Control, MIDI clock, Bank Map, the MIDI filters and memory protect are <b>not</b> in this dump; they arrive in the mode data (code 42). <span class="chip doc">DOC</span> <span class="chip hw">HW</span> User scales are assumed to be 16 octave scales of 12 notes, then one all-notes scale; they are all zero on this X50. <span class="chip guess">GUESS</span></p>
+</section>
+
+<section id="all">
+  <h2>All-data dump layout, code 50</h2>
+  <p>After the 7-byte header the dump is one continuous packed stream of 838,034 real bytes: the separate dumps' data back to back, nothing in between. Every section matched the separately read dump byte for byte. <span class="chip hw">HW</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Real offset</th><th>End</th><th>Length</th><th>Section</th></tr></thead>
+    <tbody>
+      <tr><td class="c">0</td><td>850</td><td>850</td><td>Global</td></tr>
+      <tr><td class="c">850</td><td>165,330</td><td>164,480</td><td>Drum Kits (40)</td></tr>
+      <tr><td class="c">165,330</td><td>245,650</td><td>80,320</td><td>Arpeggio Patterns (251)</td></tr>
+      <tr><td class="c">245,650</td><td>315,282</td><td>69,632</td><td>Combi bank A</td></tr>
+      <tr><td class="c">315,282</td><td>384,914</td><td>69,632</td><td>Combi bank B</td></tr>
+      <tr><td class="c">384,914</td><td>454,546</td><td>69,632</td><td>Combi bank C</td></tr>
+      <tr><td class="c">454,546</td><td>511,378</td><td>56,832</td><td>Program bank A</td></tr>
+      <tr><td class="c">511,378</td><td>568,210</td><td>56,832</td><td>Program bank B</td></tr>
+      <tr><td class="c">568,210</td><td>625,042</td><td>56,832</td><td>Program bank C</td></tr>
+      <tr><td class="c">625,042</td><td>681,874</td><td>56,832</td><td>Program bank D</td></tr>
+      <tr><td class="c">681,874</td><td>838,034</td><td>156,160</td><td>Multis (128)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ext. Control is not in the All dump. Sections do not start on 7-byte boundaries, so decode the whole stream before cutting it.</p>
+</section>
+
+<section id="mode">
+  <h2>Mode and state data, code 42</h2>
+  <p>The reply to 12, 27 bytes. Seen in Combi mode: <span class="chip hw">HW</span></p>
+  <div class="scroll"><code>F0 42 30 7A 42 00 06 57 1F 00 02 00 00 00 00 00 00 00 04 00 00 00 21 00 00 00 F7</code></div>
+  <p>Layout <span class="chip doc">DOC</span>; the right column decodes the capture <span class="chip hw">HW</span>. Byte 16 changed from 00 to 03 after Program Change 3, matching Combi A003.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Byte</th><th>Meaning</th><th>Capture</th></tr></thead>
+    <tbody>
+      <tr><td class="c">5</td><td>Mode: 0 Combi Play, 1 Combi Edit, 2 Prog Play, 3 Prog Edit, 4 Multi, 6 Global, 7F Demo</td><td>00 Combi Play</td></tr>
+      <tr><td class="c">6</td><td>06, Global block follows</td><td></td></tr>
+      <tr><td class="c">7</td><td>bit 0 Local Control; bits 1–2 MIDI Clock (Internal, Ext-MIDI, Ext-USB, Auto); bit 4 Bank Map (0 KORG, 1 GM(2)); bit 5 Power On Mode (Reset, Memorize); bit 6 Receive Ext. Realtime</td><td>57: Local on, Clock Auto, <b>Bank Map GM(2)</b>, Reset, Realtime on</td></tr>
+      <tr><td class="c">8</td><td>bit 0 Enable Program Change, 1 Bank Change, 2 Combination Change, 3 Aftertouch, 4 Control Change; bits 5–6 Note Filter (All, Even, Odd)</td><td>1F: all on, filter All</td></tr>
+      <tr><td class="c">9</td><td>Memory protect, 1 = protected: bit 0 Program, 1 Combi, 2 Multi, 3 Drums, 4 Arp Pattern, 5 Ext. Control</td><td>00: nothing protected</td></tr>
+      <tr><td class="c">10–13</td><td>02, then current Program bank, number, reserved</td><td>A000</td></tr>
+      <tr><td class="c">14–17</td><td>00, then current Combi bank, number, reserved</td><td>A000</td></tr>
+      <tr><td class="c">18–21</td><td>04, reserved, current Multi, control track</td><td>000, track 0</td></tr>
+      <tr><td class="c">22–25</td><td>21, Ext. Control off/on, current setup, reserved</td><td>off, 00</td></tr>
+    </tbody>
+  </table></div>
+  <p>Mode change sets the mode: <code>F0 42 3g 7A 4E mode F7</code>, answered by 23 or 24; the X50 also sends it when the mode is changed on its panel. <span class="chip doc">DOC</span> Seen from the panel: <code>4E 06</code> and <code>4E 04</code>; obeyed from the computer: <code>4E 00</code> and <code>4E 02</code>. <span class="chip hw">HW</span> Sending 04 or 06 from the computer is not yet confirmed.</p>
+</section>
+
+<section id="params">
+  <h2>Parameter change</h2>
+  <p>Edit one value live. The IDs come from Korg's parameter tables, kept in <code>app\params-*.js</code>. Each change is answered by 23 or 24, and the X50 sends the same message when a value is edited on its panel. <span class="chip doc">DOC</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Code</th><th>Bytes after F0 42 3g 7A</th></tr></thead>
+    <tbody>
+      <tr><td class="c">41</td><td class="mono">41 mode 00 param 00 sub valHi valLo F7</td></tr>
+      <tr><td class="c">53</td><td class="mono">53 kit(0–39) index(0–127) 00 param valHi valLo F7</td></tr>
+      <tr><td class="c">6D</td><td class="mono">6D 00 pattHi pattLo step(0–47) tone(0–11) param 00 valHi valLo F7</td></tr>
+      <tr><td class="c">6F</td><td class="mono">6F setup(0–63) 00 param valHi valLo F7</td></tr>
+    </tbody>
+  </table></div>
+  <p>Values are signed and sent as 14-bit two's complement, high 7 bits first, so −8192 to 8191: −1 is <code>7F 7F</code>, 128 is <code>01 00</code>, −8192 is <code>40 00</code>. <span class="chip doc">DOC</span></p>
+  <p>Confirmed on hardware in Combi Play (mode 00): timbre n = 0–7, sub 02 volume, sub 01 pan (0 random, 1–7F left to right, 40 centre), so timbre 2 volume 100 is <code>41 00 00 01 00 02 00 64</code>. The X50 answers 23 and sends the same message when the knob is turned on its panel. <span class="chip hw">HW</span> There is no mute parameter; mute is volume 0.</p>
+  <p>In Multi mode (mode 04) Korg numbers the tracks 1–16, not from 0, and the Combi Edit table (mode 01) is 1-based too. <span class="chip doc">DOC</span> Neither has been tried on hardware.</p>
+</section>
+
+<section id="errors">
+  <h2>Errors</h2>
+  <p>Error replies carry a reason byte, and each of the three error codes has its own list. <span class="chip doc">DOC</span> Seen on hardware: <code>24 01</code> (load error, destination does not exist) for Combi bank D, and <code>26</code> (format error) for the 7-byte Arpeggio request. <span class="chip hw">HW</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Reason</th><th>26 format error</th><th>24 load error</th><th>22 write error</th></tr></thead>
+    <tbody>
+      <tr><td class="c">00</td><td>Data length is wrong</td><td>Memory is protected</td><td>Memory is protected</td></tr>
+      <tr><td class="c">01</td><td>Function code not registered</td><td>Destination does not exist <span class="chip hw">HW</span></td><td>Destination does not exist</td></tr>
+      <tr><td class="c">02</td><td></td><td>Wrong mode</td><td>Wrong mode</td></tr>
+      <tr><td class="c">03</td><td></td><td>Memory overflow</td><td></td></tr>
+      <tr><td class="c">28</td><td>Another type of error</td><td>Another type of error</td><td>Another type of error</td></tr>
+    </tbody>
+  </table></div>
+  <p>Korg prints the last reason as "40" with no radix; the editor's code uses 28 hex, which is 40 decimal. <span class="chip code">CODE</span></p>
+</section>
+
+<section id="editor">
+  <h2>The original editor</h2>
+  <p>Korg's X50 Editor is a thin program that hosts a plug-in; the plug-in holds all the logic. Its Utility menu, read from the names inside it: <span class="chip code">CODE</span></p>
+  <ul>
+    <li><b>Transfer:</b> Receive All, Transmit All, and Receive / Transmit for a Program bank, one Program, a Combi bank, one Combi, all Multis, one Multi, Global, Drum Kit, Arpeggio Pattern and Ext. Control.</li>
+    <li><b>Store:</b> Write Program, Combination, Multi, Global Setting, Drum Kits, Arpeggio Patterns, Ext. Control Setups. A Write asks for three things: category, new name, destination.</li>
+    <li><b>Copy and edit:</b> Copy / Swap Oscillator, Copy Insert Effect, Copy / Swap Master Effect, Copy Arpeggiator, Copy From Combination, Drum Kit IFX Patch, Copy Scale, Copy Drum Kit, Copy Key Setup, Copy Arpeggio Pattern, Copy / Insert / Delete Step, and Rename for Drum Kit, Arpeggio Pattern and Ext. Control Setup.</li>
+    <li><b>Files and housekeeping:</b> Load, Save, Import, Export (.X1prog, .Xbankprog, .Xall, .PCG), Save Default, Restore Data, All Sound Off.</li>
+  </ul>
+  <p>At start-up it shows "synchronizing…" with a percentage while it reads the synth, and keeps that snapshot so Restore Data can send it back. What exactly it requests during the sync was not determined.</p>
+</section>
+
+<section id="unknown">
+  <h2>Still unknown</h2>
+  <ul>
+    <li>Documented but not yet tried on hardware: any write to the synth (dumps sent to it, write requests 11 / 1A / 17); parameter changes other than Combi Play volume and pan; mode changes to Multi and Global from the computer, and Song Select; the single-item Multi, Drum Kit, Arpeggio and Ext. Control requests, and 16.</li>
+    <li>What bytes 5 to 7 hold in a single-item Multi, Drum, Arp or Ext dump reply.</li>
+    <li>The old editor's file formats: .X1prog, .Xbankprog, .Xall, .PCG.</li>
+    <li>What the original editor requests during its start-up sync.</li>
+    <li>The shortest safe gap after a dump, the real All-dump time, and whether a Program Change disturbs a dump.</li>
+    <li>Effect parameter names and on-screen value texts (Korg's Parameter Guide has not been read).</li>
+  </ul>
+</section>
+</main>
+</div>
+
+<script>
+const DOC = '<span class="chip doc">DOC</span> ', HW = '<span class="chip hw">HW</span>', CODE = '<span class="chip code">CODE</span>', GUESS = '<span class="chip guess">GUESS</span>';
+// [code, kind, meaning, goes with, proof]
+const CODES = [
+  ['12', 'request', 'Mode and state request (6 bytes, no reserved byte)', 'answered by 42', DOC + HW],
+  ['10', 'request', 'Current Program request (edit buffer)', 'answered by 40', DOC + HW],
+  ['19', 'request', 'Current Combi request (edit buffer)', 'answered by 49', DOC + HW],
+  ['16', 'request', 'Current Multi request (edit buffer)', 'answered by 4A', DOC],
+  ['1C', 'request', 'Program request: all, one bank or one program', 'answered by 4C', DOC + HW + ' bank'],
+  ['1D', 'request', 'Combi request: all, one bank or one Combi', 'answered by 4D', DOC + HW + ' bank'],
+  ['18', 'request', 'Multi request: all or one', 'answered by 48', DOC + HW + ' all, 2.75 s'],
+  ['0E', 'request', 'Global request', 'answered by 51', DOC + HW],
+  ['0D', 'request', 'Drum Kit request: all or one', 'answered by 52', DOC + HW + ' all'],
+  ['34', 'request', 'Arpeggio Pattern request (9 bytes; the 7-byte form gets 26)', 'answered by 69', DOC + HW + ' all'],
+  ['1E', 'request', 'Ext. Control request (9 bytes; the 7-byte form is rejected)', 'answered by 6E (Korg\'s text says 6F)', DOC + HW + ' all'],
+  ['0F', 'request', 'All data request', 'answered by 50', DOC + HW],
+  ['11', 'request', 'Program write: store the Program edit buffer to bank / number', 'answered by 21 or 22', DOC],
+  ['1A', 'request', 'Combi write: store the Combi edit buffer to bank / number', 'answered by 21 or 22', DOC],
+  ['17', 'request', 'Multi write: store the current Multi to a number', 'answered by 21 or 22', DOC],
+  ['40', 'data', 'Current Program dump; also sent when Program edit is entered', 'reply to 10', DOC + HW],
+  ['49', 'data', 'Current Combi dump; also sent when the Combi is changed on the panel', 'reply to 19', DOC + HW],
+  ['4A', 'data', 'Current Multi dump; also sent when the Multi is changed on the panel', 'reply to 16', DOC],
+  ['4C', 'data', 'Program dump', 'reply to 1C', DOC + HW],
+  ['4D', 'data', 'Combi dump', 'reply to 1D', DOC + HW],
+  ['48', 'data', 'Multi dump', 'reply to 18', DOC + HW],
+  ['51', 'data', 'Global dump', 'reply to 0E', DOC + HW],
+  ['52', 'data', 'Drum Kit dump', 'reply to 0D', DOC + HW],
+  ['69', 'data', 'Arpeggio Pattern dump', 'reply to 34', DOC + HW],
+  ['6E', 'data', 'Ext. Control dump', 'reply to 1E', DOC + HW],
+  ['50', 'data', 'All data dump', 'reply to 0F', DOC + HW],
+  ['42', 'data', 'Mode and state data', 'reply to 12', DOC + HW],
+  ['4E', 'data', 'Mode change: 0 Combi Play, 1 Combi Edit, 2 Prog Play, 3 Prog Edit, 4 Multi, 6 Global', 'answered by 23 / 24; sent on panel mode change', DOC + HW + ' 00, 02; panel 04, 06'],
+  ['41', 'data', 'Parameter change (Program, Combi, Multi, Global arpeggiator)', 'answered by 23 / 24', DOC + HW + ' Combi volume, pan'],
+  ['53', 'data', 'Drum Kit parameter change', 'answered by 23 / 24', DOC],
+  ['6D', 'data', 'Arpeggio Pattern parameter change', 'answered by 23 / 24', DOC],
+  ['6F', 'data', 'Ext. Control parameter change', 'answered by 23 / 24', DOC],
+  ['21', 'status', 'Write completed', 'after 11 / 1A / 17', DOC],
+  ['22', 'status', 'Write error, with a reason byte', 'after 11 / 1A / 17', DOC],
+  ['23', 'status', 'Load completed (ACK)', 'after a dump, mode or parameter change', DOC],
+  ['24', 'status', 'Load error (NAK), with a reason byte', 'seen for Combi bank D', DOC + HW],
+  ['26', 'status', 'MIDI-in format error, with a reason byte', 'seen for the 7-byte 34 request', DOC + HW],
+];
+const $ = (id) => document.getElementById(id);
+let kind = '';
+function drawCodes() {
+  const q = $('q').value.trim().toLowerCase();
+  const rows = CODES.filter((r) => (!kind || r[1] === kind) && (!q || r.slice(0, 4).join(' ').toLowerCase().includes(q)));
+  $('rows').innerHTML = rows.map((r) => `<tr><td class="c">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+  $('none').hidden = rows.length > 0;
+}
+$('q').oninput = drawCodes;
+document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => {
+  kind = b.dataset.f;
+  document.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  drawCodes();
+});
+drawCodes();
+
+// Request builder. shape: 'mode' = no parameter, 'simple' = one zero byte, 'bank' = kind/bank + num,
+// 'one' = flag + num + 00, 'arp' = 40 + num (2 bytes), 'ext' = 01 + 00 + num (for these three only "all" is HW),
+// 'modechg' = mode byte (4E), 'write' = bank + num (11, 1A), 'writem' = 00 + num (17).
+const REQS = [
+  ['1C', 'Programs', 'bank', DOC + HW], ['1D', 'Combis', 'bank', DOC + HW], ['10', 'Current Program', 'simple', DOC + HW], ['19', 'Current Combi', 'simple', DOC + HW],
+  ['16', 'Current Multi', 'simple', DOC], ['12', 'Mode', 'mode', DOC + HW], ['0E', 'Global', 'simple', DOC + HW], ['0F', 'All data', 'simple', DOC + HW],
+  ['18', 'Multi', 'one', DOC + HW], ['0D', 'Drum Kit', 'one', DOC + HW], ['34', 'Arpeggio Pattern', 'arp', DOC + HW], ['1E', 'Ext. Control', 'ext', DOC + HW],
+  ['4E', 'Mode change', 'modechg', DOC], ['11', 'Program write', 'write', DOC], ['1A', 'Combi write', 'write', DOC], ['17', 'Multi write', 'writem', DOC],
+];
+const MODE_LIST = [[0, 'Combi Play'], [1, 'Combi Edit'], [2, 'Prog Play'], [3, 'Prog Edit'], [4, 'Multi'], [6, 'Global']];
+$('bMode').innerHTML = MODE_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+$('bWhat').innerHTML = REQS.map((r, i) => `<option value="${i}">${r[1]}</option>`).join('');
+$('bCh').innerHTML = Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join('');
+const h2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+function build() {
+  const [func, name, shape, proof] = REQS[$('bWhat').value];
+  // The X50 has Combi banks A-C only.
+  const combi = func === '1D' || func === '1A';
+  $('bBank').options[3].hidden = combi;
+  if (combi && $('bBank').value === '3') $('bBank').value = '2';
+  const ch = +$('bCh').value, scope = +$('bScope').value, bank = +$('bBank').value;
+  const num = Math.min(shape === 'arp' ? 250 : shape === 'ext' ? 63 : 127, Math.max(0, +$('bNum').value || 0));
+  const isWrite = shape === 'write' || shape === 'writem';
+  const parts = [['F0', 'start'], ['42', 'Korg'], [h2(0x30 | ch), 'channel ' + (ch + 1)], ['7A', 'X50'], [func, name + (shape === 'modechg' || isWrite ? '' : ' request')]];
+  const flagged = shape === 'one' || shape === 'arp' || shape === 'ext';
+  $('lScope').hidden = shape !== 'bank' && !flagged;
+  $('lBank').hidden = !((shape === 'bank' && scope !== 0) || shape === 'write');
+  $('lNum').hidden = !((shape === 'bank' && scope === 2) || (flagged && scope !== 0) || isWrite);
+  $('lMode').hidden = shape !== 'modechg';
+  if (shape === 'modechg') {
+    const m = +$('bMode').value;
+    parts.push([h2(m), MODE_LIST.find((x) => x[0] === m)[1]]);
+  } else if (shape === 'write') {
+    parts.push([h2(bank), 'bank ' + 'ABCD'[bank]], [h2(num), 'number ' + num]);
+  } else if (shape === 'writem') {
+    parts.push(['00', 'unused'], [h2(num), 'Multi ' + num]);
+  } else if (shape === 'bank') {
+    parts.push([h2((scope << 4) | (scope ? bank : 0)), ['everything', 'bank ' + 'ABCD'[bank], 'one item, bank ' + 'ABCD'[bank]][scope]]);
+    parts.push([h2(scope === 2 ? num : 0), scope === 2 ? 'number ' + num : 'unused'], ['00', 'unused']);
+  } else if (shape === 'one') {
+    parts.push([scope ? '01' : '00', scope ? 'one' : 'all'], [h2(scope ? num : 0), scope ? 'number ' + num : 'unused'], ['00', 'unused']);
+  } else if (shape === 'arp') {
+    parts.push([scope ? '40' : '00', scope ? 'one' : 'all'], [h2(scope ? num >> 7 : 0), scope ? 'number, high' : 'unused'], [h2(scope ? num & 0x7f : 0), scope ? 'number ' + num + ', low' : 'unused']);
+  } else if (shape === 'ext') {
+    parts.push([scope ? '01' : '00', scope ? 'one' : 'all'], ['00', 'unused'], [h2(scope ? num : 0), scope ? 'number ' + num : 'unused']);
+  } else if (shape === 'simple') parts.push(['00', 'unused']);
+  parts.push(['F7', 'end']);
+  $('hexOut').textContent = parts.map((p) => p[0]).join(' ');
+  $('bBytes').innerHTML = parts.map((p, i) => `<div class="byte${i === 4 ? ' k' : ''}"><b>${p[0]}</b><span>${p[1]}</span></div>`).join('');
+  $('bNote').innerHTML = 'This message: ' + (flagged && scope !== 0 ? DOC + '(only the "everything" form is confirmed on hardware)'
+    : proof + (shape === 'modechg' ? ' The X50 answers 23 or 24.' : isWrite ? ' Stores the edit buffer; the X50 answers 21 or 22.' : ''));
+}
+['bWhat', 'bCh', 'bScope', 'bBank', 'bNum', 'bMode'].forEach((id) => $(id).oninput = build);
+build();
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('hexOut').textContent); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Select the bytes and copy'; }
+  setTimeout(() => $('copy').textContent = 'Copy bytes', 1500);
+};
+</script>
+</body>
+</html>
