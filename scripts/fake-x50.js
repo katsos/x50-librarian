@@ -61,7 +61,10 @@ async function selfTest() {
   const one = target(), bank = target('combi', 1, undefined), all = target('all');
   // Default parameters in JavaScript treat explicit undefined as omitted.
   delete bank.num; bank.message = dump(0x4d, new Uint8Array(544 * 128).fill(3), 1);
-  for (const t of [one, bank, all]) {
+  // Timers may fire a little early against Date.now(); exaggerate that so the pacing checks below always cover it.
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => realSetTimeout(fn, ms > 100 && ms <= 300 ? ms - 5 : ms);
+  try { for (const t of [one, bank, all]) {
     const x = fake();
     await assert.rejects(x.engine.run([t]), /confirmation/); assert.strictEqual(x.sent.length, 0);
     const result = await x.engine.run([t], { confirmWrite: true });
@@ -78,7 +81,7 @@ async function selfTest() {
     }
     const restored = await x.engine.run([{ ...t, message: result.targets[0].snapshot }], { confirmWrite: true });
     assert.strictEqual(restored.ok, true, restored.error);
-  }
+  } } finally { globalThis.setTimeout = realSetTimeout; }
   for (const [options, expected, state] of [
     [{ protect: 1 }, /Memory protected/, 'not attempted'],
     [{ error: 0x24, reason: 2 }, /wrong mode/, 'unknown'],

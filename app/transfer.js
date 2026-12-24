@@ -67,8 +67,9 @@ const X50Transfer = (() => {
       if (waiting) { const w = waiting; waiting = null; clearTimeout(w.timer); w.reject(new Error('Aborted')); }
     }
     async function exchange(message, expected, isDump = false, onSend = () => {}) {
-      const delay = Math.max(0, lastDump + 300 - Date.now());
-      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      // Loop: a timer can fire up to 1 ms early against Date.now().
+      for (let delay; !aborted && (delay = lastDump + 300 - Date.now()) > 0;)
+        await new Promise((resolve) => setTimeout(resolve, delay));
       if (aborted) throw new Error('Aborted');
       let current;
       const response = new Promise((resolve, reject) => {
