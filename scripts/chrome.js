@@ -10,3 +10,10 @@ module.exports = function findChrome() {
   if (!chrome) throw new Error('Chrome not found; set CHROME_BIN to a Chrome executable.');
   return chrome;
 };
+// Delete a temporary profile. Chrome's helper processes can still write to it just after the main one exits.
+module.exports.removeProfile = async (dir) => {
+  for (let i = 0; i < 20; i++) {
+    try { return fs.rmSync(dir, { recursive: true, force: true }); } catch { await new Promise((r) => setTimeout(r, 250)); }
+  }
+  console.warn('Temporary profile left behind: ' + dir);
+};

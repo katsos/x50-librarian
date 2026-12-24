@@ -102,6 +102,6 @@ const server = http.createServer((req, res) => {
       child.kill(); await exited;
     }
     await new Promise(resolve => server.close(resolve));
-    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await require('./chrome.js').removeProfile(temp);
   }
 })().catch(err => { console.error(err); process.exitCode = 1; });

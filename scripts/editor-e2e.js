@@ -71,6 +71,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     console.log(result.result.value); ws.close();
   } finally {
     child.kill(); await new Promise((resolve) => child.once('exit', resolve));
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await require('./chrome.js').removeProfile(profile);
   }
 })().catch((e) => { console.error(e); process.exitCode = 1; });
