@@ -10,6 +10,7 @@ permissions:
 jobs:
   package:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
@@ -32,9 +33,19 @@ jobs:
           rm -r "$name"
       - name: Unzip and start it
         run: |
-          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
-          unzip -q "$GITHUB_WORKSPACE"/dist/*.zip && cd x50-librarian-*
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c "Start X50 Librarian.cmd" & else "./Start X50 Librarian.command" & fi
+          mkdir "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP/try"
+          log="$RUNNER_TEMP/start.log"
+          trap 'cat "$log"' EXIT
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x "$GITHUB_WORKSPACE"/dist/*.zip >/dev/null
+            cd x50-librarian-*
+            cmd //c "Start X50 Librarian.cmd" >"$log" 2>&1 &
+          else
+            unzip -q "$GITHUB_WORKSPACE"/dist/*.zip
+            cd x50-librarian-*
+            "./Start X50 Librarian.command" >"$log" 2>&1 &
+          fi
           curl -sSf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8765/ | grep '<title>' >/dev/null
           curl -sSf http://127.0.0.1:8765/transfer.js | cmp - app/transfer.js
       - uses: actions/upload-artifact@v4
