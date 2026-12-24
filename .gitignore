@@ -5,3 +5,4 @@ korg-docs/
 out/
 *.syx
 .claude/worktrees/
+dist/

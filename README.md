@@ -51,7 +51,12 @@ result back and compares it.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22 or later and a Chromium browser (Chrome, Edge, Brave). Safari has no Web
+**Download:** get the zip for your system from [Releases](https://github.com/katsos/x50-librarian/releases): `windows-x64`,
+`macos-arm64` (Apple Silicon) or `macos-x64` (Intel). Unzip it and open `Start X50 Librarian`. Node.js is included; you
+still need Chrome, Edge or Brave. The packages are not signed, so the first time the system warns you: on Windows choose
+More info → Run anyway; on macOS allow it in System Settings → Privacy & Security → Open Anyway.
+
+**From source:** you need [Node.js](https://nodejs.org) 22 or later and a Chromium browser (Chrome, Edge, Brave). Safari has no Web
 MIDI.
 
 ```sh

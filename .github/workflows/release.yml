@@ -1,0 +1,58 @@
+# Builds the Windows and macOS packages. A pushed v* tag also publishes them as a GitHub release.
+name: release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package
+        run: |
+          name=$(node scripts/package.js "$VERSION")
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$name.zip" "$name"; else zip -qry "$name.zip" "$name"; fi
+          rm -r "$name"
+      - name: Unzip and start it
+        run: |
+          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          unzip -q "$GITHUB_WORKSPACE"/dist/*.zip && cd x50-librarian-*
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c "Start X50 Librarian.cmd" & else "./Start X50 Librarian.command" & fi
+          curl -sSf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8765/ | grep '<title>' >/dev/null
+          curl -sSf http://127.0.0.1:8765/transfer.js | cmp - app/transfer.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: dist/*.zip
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
